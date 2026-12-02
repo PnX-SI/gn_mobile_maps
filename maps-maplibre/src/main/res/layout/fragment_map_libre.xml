@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
+<androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -48,6 +48,7 @@
         android:focusable="true"
         app:backgroundTint="@android:color/background_light"
         app:elevation="@dimen/fab_elevation"
+        app:layout_dodgeInsetEdges="bottom"
         app:tint="@android:color/primary_text_light" />
 
-</FrameLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
