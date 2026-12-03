@@ -8,4 +8,5 @@
     <string name="toast_location_outside_map_boundaries">Your position is outside map boundaries</string>
     <string name="toast_location_disabled">Location services are disabled</string>
     <string name="toast_location_unavailable">No known position yet</string>
+    <string name="button_compass_hint">Reset map orientation to north</string>
 </resources>

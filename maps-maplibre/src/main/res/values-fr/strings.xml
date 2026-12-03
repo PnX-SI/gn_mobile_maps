@@ -8,4 +8,5 @@
     <string name="toast_location_outside_map_boundaries">Votre position est en dehors des limites de la carte</string>
     <string name="toast_location_disabled">Les services de localisation sont désactivés</string>
     <string name="toast_location_unavailable">Aucune position connue pour le moment</string>
+    <string name="button_compass_hint">Orienter la carte vers le nord</string>
 </resources>

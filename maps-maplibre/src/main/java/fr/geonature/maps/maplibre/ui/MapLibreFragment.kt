@@ -18,6 +18,7 @@ import fr.geonature.maps.maplibre.settings.toMapLibreLatLng
 import fr.geonature.maps.maplibre.settings.toMapLibreLatLngBounds
 import fr.geonature.maps.maplibre.ui.widget.AttributionButton
 import fr.geonature.maps.maplibre.ui.widget.MyLocationButton
+import fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
 import fr.geonature.maps.maplibre.ui.widget.ScaleBarView
 import fr.geonature.maps.maplibre.ui.widget.ZoomButton
 import fr.geonature.maps.settings.MapSettings
@@ -51,6 +52,7 @@ class MapLibreFragment : Fragment() {
     private var zoomButton: ZoomButton? = null
     private var attributionButton: AttributionButton? = null
     private var myLocationButton: MyLocationButton? = null
+    private var rotateCompassButton: RotateCompassButton? = null
 
     private val requestLocationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -100,12 +102,14 @@ class MapLibreFragment : Fragment() {
         attributionButton = view.findViewById(R.id.attribution_button)
         scaleBarView = view.findViewById(R.id.scale_bar)
         myLocationButton = view.findViewById(R.id.fab_location)
+        rotateCompassButton = view.findViewById(R.id.fab_compass)
         applyPreferences()
 
         mapView?.getMapAsync { map ->
             mapLibreMap = map
             configure(map)
             zoomButton?.setMap(map)
+            rotateCompassButton?.setMap(map)
             loadBaseLayer(map)
             myLocationButton?.setListener(object : MyLocationButton.OnMyLocationButtonListener {
                 override fun getMap() = map
@@ -156,6 +160,8 @@ class MapLibreFragment : Fragment() {
     override fun onDestroyView() {
         myLocationButton?.onDestroy()
         myLocationButton = null
+        rotateCompassButton?.onDestroy()
+        rotateCompassButton = null
         mapView?.onDestroy()
         mapView = null
         mapLibreMap = null
@@ -213,14 +219,17 @@ class MapLibreFragment : Fragment() {
                 mapSettings.showZoom
             )
         ) View.VISIBLE else View.GONE
+        rotateCompassButton?.isCompassEnabled = preferences.getBoolean(
+            PREF_SHOW_COMPASS,
+            mapSettings.showCompass
+        )
 
         mapLibreMap?.uiSettings?.apply {
             isLogoEnabled = false
+            // replaced by AttributionButton
             isAttributionEnabled = false
-            isCompassEnabled = preferences.getBoolean(
-                PREF_SHOW_COMPASS,
-                mapSettings.showCompass
-            )
+            // replaced by RotateCompassButton
+            isCompassEnabled = false
             isRotateGesturesEnabled = preferences.getBoolean(
                 PREF_ROTATION_GESTURE,
                 mapSettings.rotationGesture

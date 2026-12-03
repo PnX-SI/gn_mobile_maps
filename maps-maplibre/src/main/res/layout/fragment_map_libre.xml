@@ -18,6 +18,20 @@
         android:layout_margin="16dp"
         android:visibility="invisible" />
 
+    <fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
+        android:id="@+id/fab_compass"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="16dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:backgroundTint="?attr/colorSurface"
+        app:elevation="@dimen/fab_elevation"
+        app:fabSize="mini"
+        app:tint="@null" />
+
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
