@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.core.content.IntentCompat
+import dagger.hilt.android.AndroidEntryPoint
 import fr.geonature.maps.maplibre.ui.MapLibreFragment
 import fr.geonature.maps.sample.R
 import fr.geonature.maps.sample.ui.settings.PreferencesActivity
@@ -21,6 +22,7 @@ import fr.geonature.maps.settings.MapSettings
  * @author S. Grimault
  * @see MapLibreFragment
  */
+@AndroidEntryPoint
 class MapLibreActivity : AppCompatActivity() {
 
     private var mapSettings: MapSettings? = null

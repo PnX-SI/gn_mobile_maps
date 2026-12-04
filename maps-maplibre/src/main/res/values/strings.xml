@@ -9,4 +9,16 @@
     <string name="toast_location_disabled">Location services are disabled</string>
     <string name="toast_location_unavailable">No known position yet</string>
     <string name="button_compass_hint">Reset map orientation to north</string>
+    <string name="button_layers_hint">Select layers</string>
+    <string name="alert_dialog_layers_title">Select layers</string>
+    <string name="alert_dialog_layers_type_tiles_online">Online layers</string>
+    <string name="alert_dialog_layers_type_tiles">Tiles layers</string>
+    <string name="alert_dialog_layers_type_vector">Vector layers</string>
+    <string name="alert_dialog_layers_no_data">No layers to display on the map</string>
+    <string name="action_layer_add">Add layer</string>
+    <string name="layer_label_undefined">Undefined</string>
+    <string name="snackbar_add_layer_error_invalid_file">Invalid file layer \'%1$s\'</string>
+    <string name="snackbar_add_layer_error_not_supported">Unsupported file layer \'%1$s\'</string>
+    <string name="snackbar_add_layer_error_not_found">File layer \'%1$s\' not found</string>
+    <string name="snackbar_add_layer_error">Unable to load file layer \'%1$s\'</string>
 </resources>

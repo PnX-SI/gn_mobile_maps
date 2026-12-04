@@ -1,5 +1,7 @@
 package fr.geonature.maps.maplibre.ui
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -7,24 +9,28 @@ import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.BundleCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.snackbar.Snackbar
+import dagger.hilt.android.AndroidEntryPoint
 import fr.geonature.maps.maplibre.R
-import fr.geonature.maps.maplibre.layer.BaseLayer
-import fr.geonature.maps.maplibre.layer.BaseLayerSelector
-import fr.geonature.maps.maplibre.layer.BaseLayerStyleFactory
-import fr.geonature.maps.maplibre.layer.LocalLayerResolver
+import fr.geonature.maps.maplibre.layer.domain.BaseLayer
+import fr.geonature.maps.maplibre.layer.data.BaseLayerStyleFactory
+import fr.geonature.maps.maplibre.layer.domain.LayerState
+import fr.geonature.maps.maplibre.layer.error.LayerException
+import fr.geonature.maps.maplibre.layer.presentation.LayerViewModel
 import fr.geonature.maps.maplibre.settings.toMapLibreLatLng
 import fr.geonature.maps.maplibre.settings.toMapLibreLatLngBounds
+import fr.geonature.maps.maplibre.ui.dialog.LayerSettingsBottomSheetDialogFragment
 import fr.geonature.maps.maplibre.ui.widget.AttributionButton
 import fr.geonature.maps.maplibre.ui.widget.MyLocationButton
 import fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
 import fr.geonature.maps.maplibre.ui.widget.ScaleBarView
 import fr.geonature.maps.maplibre.ui.widget.ZoomButton
 import fr.geonature.maps.settings.MapSettings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLngBounds
@@ -39,12 +45,16 @@ import org.tinylog.kotlin.Logger
  * `showScale`, `showZoom`, `rotationGesture`, `useOnlineLayers` and the layers' definition.
  * Edit mode settings are ignored.
  *
- * The base layer is the first embedded tiles layer (`mbtiles` or `pmtiles`) if any, otherwise the
- * first online layer.
+ * Layers can be selected with a [LayerSettingsBottomSheetDialogFragment] and local layers can be
+ * added from the device storage. The base layer is the first selected embedded tiles layer
+ * (`mbtiles` or `pmtiles`) if any, otherwise the selected online layer. Vector layers are not
+ * rendered yet.
  *
  * @author S. Grimault
  */
-class MapLibreFragment : Fragment() {
+@AndroidEntryPoint
+class MapLibreFragment : Fragment(),
+    LayerSettingsBottomSheetDialogFragment.OnLayerSettingsDialogFragmentListener {
 
     private var mapView: MapView? = null
     private var mapLibreMap: MapLibreMap? = null
@@ -53,6 +63,20 @@ class MapLibreFragment : Fragment() {
     private var attributionButton: AttributionButton? = null
     private var myLocationButton: MyLocationButton? = null
     private var rotateCompassButton: RotateCompassButton? = null
+    private var layersFab: FloatingActionButton? = null
+
+    private val layerViewModel: LayerViewModel by viewModels()
+
+    private val loadLocalLayerResultLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uri = result.data?.data
+            if (result.resultCode != Activity.RESULT_OK || uri == null) return@registerForActivityResult
+
+            layerViewModel.addLayer(uri)
+                .observe(viewLifecycleOwner) { layerState ->
+                    (layerState as? LayerState.Error)?.also { showAddLayerError(it.error) }
+                }
+        }
 
     private val requestLocationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -103,14 +127,25 @@ class MapLibreFragment : Fragment() {
         scaleBarView = view.findViewById(R.id.scale_bar)
         myLocationButton = view.findViewById(R.id.fab_location)
         rotateCompassButton = view.findViewById(R.id.fab_compass)
+        layersFab = view.findViewById<FloatingActionButton>(R.id.fab_layers)
+            .also {
+                it.setOnClickListener {
+                    LayerSettingsBottomSheetDialogFragment.newInstance()
+                        .show(
+                            childFragmentManager,
+                            LAYER_SETTINGS_DIALOG_FRAGMENT
+                        )
+                }
+            }
         applyPreferences()
+        layerViewModel.init(mapSettings)
 
         mapView?.getMapAsync { map ->
             mapLibreMap = map
             configure(map)
             zoomButton?.setMap(map)
             rotateCompassButton?.setMap(map)
-            loadBaseLayer(map)
+            layerViewModel.baseLayer.observe(viewLifecycleOwner) { showBaseLayer(map, it) }
             myLocationButton?.setListener(object : MyLocationButton.OnMyLocationButtonListener {
                 override fun getMap() = map
 
@@ -168,6 +203,7 @@ class MapLibreFragment : Fragment() {
         scaleBarView = null
         zoomButton = null
         attributionButton = null
+        layersFab = null
 
         super.onDestroyView()
     }
@@ -237,41 +273,73 @@ class MapLibreFragment : Fragment() {
         }
     }
 
-    private fun loadBaseLayer(map: MapLibreMap) {
-        val appContext = requireContext().applicationContext
+    private fun showBaseLayer(
+        map: MapLibreMap,
+        baseLayer: BaseLayer?
+    ) {
+        Logger.info {
+            when (baseLayer) {
+                is BaseLayer.Local -> "base layer: local layer '${baseLayer.settings.label}' (${baseLayer.file})"
+                is BaseLayer.Online -> "base layer: online layer '${baseLayer.settings.label}'"
+                null -> "no base layer found"
+            }
+        }
+
+        map.setStyle(BaseLayerStyleFactory.build(baseLayer)) { style ->
+            myLocationButton?.onStyleLoaded(style)
+        }
+
+        attributionButton?.attribution = BaseLayerStyleFactory.attribution(baseLayer)
+    }
+
+    override fun onSelectedLayers(
+        layers: List<LayerState.SelectedLayer>,
+        useOnlineLayers: Boolean
+    ) {
+        Logger.debug {
+            "selected layers:\n${layers.joinToString("\n") { "\t'${it.settings.label}': ${it.source}" }}"
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val baseLayer = withContext(Dispatchers.IO) {
-                val resolver = LocalLayerResolver(
-                    appContext,
-                    mapSettings.baseTilesPath
-                )
-
-                BaseLayerSelector.select(
-                    mapSettings,
-                    resolver::resolve
-                )
-            }
-
-            Logger.info {
-                when (baseLayer) {
-                    is BaseLayer.Local -> "base layer: local layer '${baseLayer.settings.label}' (${baseLayer.file})"
-                    is BaseLayer.Online -> "base layer: online layer '${baseLayer.settings.label}'"
-                    null -> "no base layer found"
-                }
-            }
-
-            map.setStyle(BaseLayerStyleFactory.build(baseLayer)) { style ->
-                myLocationButton?.onStyleLoaded(style)
-            }
-
-            val attribution = BaseLayerStyleFactory.attribution(baseLayer)
-            attributionButton?.attribution = attribution
+            layerViewModel.useOnlineLayers(useOnlineLayers)
+            layerViewModel.load(layers.filter { it.active })
         }
+    }
+
+    override fun onAddLayer() {
+        loadLocalLayerResultLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "application/geo+json",
+                    "application/json",
+                    "application/octet-stream",
+                    "application/vnd.sqlite3",
+                    "application/x-binary",
+                    "application/x-sqlite3",
+                    "text/plain"
+                )
+            )
+        })
+    }
+
+    private fun showAddLayerError(error: LayerException) {
+        val label = error.layerSettings.label
+        val message = when (error) {
+            is LayerException.InvalidFileLayerException -> getString(R.string.snackbar_add_layer_error_invalid_file, label)
+            is LayerException.NotSupportedException -> getString(R.string.snackbar_add_layer_error_not_supported, label)
+            is LayerException.NotFoundException -> getString(R.string.snackbar_add_layer_error_not_found, label)
+            else -> getString(R.string.snackbar_add_layer_error, label)
+        }
+
+        view?.also { Snackbar.make(it, message, Snackbar.LENGTH_LONG).show() }
     }
 
     companion object {
         private const val ARG_MAP_SETTINGS = "arg_map_settings"
+        private const val LAYER_SETTINGS_DIALOG_FRAGMENT = "layer_settings_dialog_fragment"
 
         // same keys as the ones used by the map preferences screen
         private const val PREF_SHOW_COMPASS = "map_show_compass"

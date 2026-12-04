@@ -1,4 +1,4 @@
-package fr.geonature.maps.maplibre.layer
+package fr.geonature.maps.maplibre.layer.domain
 
 import fr.geonature.maps.settings.LayerSettings
 import java.io.File

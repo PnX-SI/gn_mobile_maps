@@ -1,5 +1,7 @@
-package fr.geonature.maps.maplibre.layer
+package fr.geonature.maps.maplibre.layer.data
 
+import fr.geonature.maps.maplibre.layer.TileUrlTemplates
+import fr.geonature.maps.maplibre.layer.domain.BaseLayer
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.RasterSource

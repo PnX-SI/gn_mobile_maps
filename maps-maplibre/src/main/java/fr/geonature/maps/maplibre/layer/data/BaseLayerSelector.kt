@@ -1,5 +1,7 @@
-package fr.geonature.maps.maplibre.layer
+package fr.geonature.maps.maplibre.layer.data
 
+import fr.geonature.maps.maplibre.layer.TileUrlTemplates
+import fr.geonature.maps.maplibre.layer.domain.BaseLayer
 import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.LayerType
 import fr.geonature.maps.settings.MapSettings

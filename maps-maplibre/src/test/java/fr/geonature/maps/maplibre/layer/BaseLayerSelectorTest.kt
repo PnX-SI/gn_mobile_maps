@@ -1,5 +1,7 @@
 package fr.geonature.maps.maplibre.layer
 
+import fr.geonature.maps.maplibre.layer.data.BaseLayerSelector
+import fr.geonature.maps.maplibre.layer.domain.BaseLayer
 import fr.geonature.maps.settings.LayerPropertiesSettings
 import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.MapSettings

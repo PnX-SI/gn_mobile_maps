@@ -18,19 +18,42 @@
         android:layout_margin="16dp"
         android:visibility="invisible" />
 
-    <fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
-        android:id="@+id/fab_compass"
+    <LinearLayout
+        android:id="@+id/fabs_top"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="16dp"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone"
-        app:backgroundTint="?attr/colorSurface"
-        app:elevation="@dimen/fab_elevation"
-        app:fabSize="mini"
-        app:tint="@null" />
+        android:orientation="vertical">
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fab_layers"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="16dp"
+            android:clickable="true"
+            android:contentDescription="@string/button_layers_hint"
+            android:focusable="true"
+            android:src="@drawable/ic_layers"
+            app:backgroundTint="@android:color/background_light"
+            app:elevation="@dimen/fab_elevation"
+            app:fabSize="mini"
+            app:tint="@android:color/primary_text_light" />
+
+        <fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
+            android:id="@+id/fab_compass"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            app:backgroundTint="?attr/colorSurface"
+            app:elevation="@dimen/fab_elevation"
+            app:fabSize="mini"
+            app:tint="@null" />
+
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="wrap_content"
