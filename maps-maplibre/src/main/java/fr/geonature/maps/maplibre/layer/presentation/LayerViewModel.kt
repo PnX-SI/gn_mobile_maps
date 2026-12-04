@@ -15,6 +15,7 @@ import fr.geonature.maps.maplibre.layer.domain.LayerState
 import fr.geonature.maps.maplibre.layer.repository.ILayerRepository
 import fr.geonature.maps.settings.LayerType
 import fr.geonature.maps.settings.MapSettings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.tinylog.kotlin.Logger
 import javax.inject.Inject
@@ -42,6 +43,10 @@ class LayerViewModel @Inject constructor(
 
     private val layers = mutableSetOf<LayerState>()
     private var initialized = false
+    private var initializationJob: Job? = null
+
+    val isInitialized: Boolean
+        get() = initialized
 
     /**
      * Loads and prepares all layers defined in [MapSettings].
@@ -67,7 +72,7 @@ class LayerViewModel @Inject constructor(
         }
         _allLayers.postValue(layers.toSet())
 
-        viewModelScope.launch {
+        initializationJob = viewModelScope.launch {
             val persistedSelectedSources = layerRepository.getSelectedLayers()
                 .flatMap { it.getLayerSettings().source }
                 .toSet()
@@ -112,6 +117,38 @@ class LayerViewModel @Inject constructor(
 
             publish()
         }
+    }
+
+    /**
+     * Retries configured local layers that could not be resolved before storage access was granted.
+     */
+    suspend fun retryLocalLayers(mapSettings: MapSettings) {
+        initializationJob?.join()
+
+        val failedLocalLayers = layers.filterIsInstance<LayerState.Error>()
+            .filter { !it.error.layerSettings.isOnline() }
+        if (failedLocalLayers.isEmpty()) return
+
+        val recovered = mutableListOf<LayerState.Layer>()
+        for (failedLayer in failedLocalLayers) {
+            val resolved = layerRepository.prepareLayerFromSettings(
+                failedLayer.error.layerSettings,
+                mapSettings.baseTilesPath
+            )
+            layers.remove(failedLayer)
+            layers.add(resolved)
+            if (resolved is LayerState.Layer) recovered.add(resolved)
+        }
+
+        if (getSelectedLayers().none { !it.settings.isOnline() }) {
+            val defaults = recovered.filter { it.settings.properties.shownByDefault }
+                .ifEmpty { listOfNotNull(recovered.firstOrNull { it.settings.getType() == LayerType.TILES }) }
+            defaults.forEach {
+                layers.remove(it)
+                layers.add(it.select())
+            }
+        }
+        publish()
     }
 
     /**

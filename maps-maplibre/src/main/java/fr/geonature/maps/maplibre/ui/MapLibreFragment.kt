@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.BundleCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -29,6 +30,7 @@ import fr.geonature.maps.maplibre.ui.widget.MyLocationButton
 import fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
 import fr.geonature.maps.maplibre.ui.widget.ScaleBarView
 import fr.geonature.maps.maplibre.ui.widget.ZoomButton
+import fr.geonature.maps.maplibre.util.ManageExternalStoragePermission
 import fr.geonature.maps.settings.MapSettings
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
@@ -64,6 +66,8 @@ class MapLibreFragment : Fragment(),
     private var myLocationButton: MyLocationButton? = null
     private var rotateCompassButton: RotateCompassButton? = null
     private var layersFab: FloatingActionButton? = null
+    private var mapViewInitialized = false
+    private var mapViewSavedState: Bundle? = null
 
     private val layerViewModel: LayerViewModel by viewModels()
 
@@ -83,11 +87,47 @@ class MapLibreFragment : Fragment(),
             myLocationButton?.onPermissionResult(granted)
         }
 
+    private val manageExternalStoragePermission = ManageExternalStoragePermission(
+        caller = this,
+        context = { requireContext() },
+        onGranted = {
+            val purpose = pendingStorageRequest
+            pendingStorageRequest = null
+            layerViewModel.init(mapSettings)
+            initializeMapView()
+            if (purpose == STORAGE_REQUEST_PICKER) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    layerViewModel.retryLocalLayers(mapSettings)
+                    layersFab?.isEnabled = true
+                    launchLocalLayerPicker()
+                }
+            } else {
+                layersFab?.isEnabled = true
+            }
+        },
+        onDenied = {
+            pendingStorageRequest = null
+            layerViewModel.init(mapSettings)
+            initializeMapView()
+            layersFab?.isEnabled = true
+            Logger.warn { "storage permission not granted; local layers may be unavailable" }
+            view?.also {
+                Snackbar.make(
+                    it,
+                    R.string.snackbar_storage_permission_denied,
+                    Snackbar.LENGTH_LONG
+                )
+                    .show()
+            }
+        })
+
     private lateinit var mapSettings: MapSettings
+    private var pendingStorageRequest: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        pendingStorageRequest = savedInstanceState?.getString(STATE_STORAGE_REQUEST)
         mapSettings = requireNotNull(
             arguments?.let {
                 BundleCompat.getParcelable(
@@ -121,7 +161,8 @@ class MapLibreFragment : Fragment(),
             savedInstanceState
         )
 
-        mapView = view.findViewById<MapView>(R.id.map).also { it.onCreate(savedInstanceState) }
+        mapView = view.findViewById(R.id.map)
+        mapViewSavedState = savedInstanceState
         zoomButton = view.findViewById(R.id.zoom_button)
         attributionButton = view.findViewById(R.id.attribution_button)
         scaleBarView = view.findViewById(R.id.scale_bar)
@@ -137,15 +178,35 @@ class MapLibreFragment : Fragment(),
                         )
                 }
             }
-        applyPreferences()
-        layerViewModel.init(mapSettings)
 
-        mapView?.getMapAsync { map ->
+        applyPreferences()
+
+        if (!layerViewModel.isInitialized && pendingStorageRequest == null) {
+            requestStoragePermission(STORAGE_REQUEST_INITIALIZATION)
+        } else {
+            layersFab?.isEnabled = pendingStorageRequest == null
+            if (layerViewModel.isInitialized) initializeMapView()
+        }
+    }
+
+    private fun initializeMapView() {
+        val mapView = mapView ?: return
+        if (mapViewInitialized) return
+        mapView.onCreate(mapViewSavedState)
+        mapViewSavedState = null
+        mapViewInitialized = true
+
+        mapView.getMapAsync { map ->
             mapLibreMap = map
             configure(map)
             zoomButton?.setMap(map)
             rotateCompassButton?.setMap(map)
-            layerViewModel.baseLayer.observe(viewLifecycleOwner) { showBaseLayer(map, it) }
+            layerViewModel.baseLayer.observe(viewLifecycleOwner) {
+                showBaseLayer(
+                    map,
+                    it
+                )
+            }
             myLocationButton?.setListener(object : MyLocationButton.OnMyLocationButtonListener {
                 override fun getMap() = map
 
@@ -157,39 +218,44 @@ class MapLibreFragment : Fragment(),
                 }
             })
         }
+
+        val state = lifecycle.currentState
+        if (state.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
+        if (state.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
     }
 
     override fun onStart() {
         super.onStart()
-        mapView?.onStart()
+        if (mapViewInitialized) mapView?.onStart()
     }
 
     override fun onResume() {
         super.onResume()
-        mapView?.onResume()
+        if (mapViewInitialized) mapView?.onResume()
         applyPreferences()
         myLocationButton?.onResume()
     }
 
     override fun onPause() {
         myLocationButton?.onPause()
-        mapView?.onPause()
+        if (mapViewInitialized) mapView?.onPause()
         super.onPause()
     }
 
     override fun onStop() {
-        mapView?.onStop()
+        if (mapViewInitialized) mapView?.onStop()
         super.onStop()
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        mapView?.onLowMemory()
+        if (mapViewInitialized) mapView?.onLowMemory()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        mapView?.onSaveInstanceState(outState)
+        outState.putString(STATE_STORAGE_REQUEST, pendingStorageRequest)
+        if (mapViewInitialized) mapView?.onSaveInstanceState(outState)
     }
 
     override fun onDestroyView() {
@@ -197,8 +263,10 @@ class MapLibreFragment : Fragment(),
         myLocationButton = null
         rotateCompassButton?.onDestroy()
         rotateCompassButton = null
-        mapView?.onDestroy()
+        if (mapViewInitialized) mapView?.onDestroy()
         mapView = null
+        mapViewInitialized = false
+        mapViewSavedState = null
         mapLibreMap = null
         scaleBarView = null
         zoomButton = null
@@ -307,6 +375,16 @@ class MapLibreFragment : Fragment(),
     }
 
     override fun onAddLayer() {
+        requestStoragePermission(STORAGE_REQUEST_PICKER)
+    }
+
+    private fun requestStoragePermission(purpose: String) {
+        pendingStorageRequest = purpose
+        layersFab?.isEnabled = false
+        manageExternalStoragePermission.request()
+    }
+
+    private fun launchLocalLayerPicker() {
         loadLocalLayerResultLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/*"
@@ -328,17 +406,42 @@ class MapLibreFragment : Fragment(),
     private fun showAddLayerError(error: LayerException) {
         val label = error.layerSettings.label
         val message = when (error) {
-            is LayerException.InvalidFileLayerException -> getString(R.string.snackbar_add_layer_error_invalid_file, label)
-            is LayerException.NotSupportedException -> getString(R.string.snackbar_add_layer_error_not_supported, label)
-            is LayerException.NotFoundException -> getString(R.string.snackbar_add_layer_error_not_found, label)
-            else -> getString(R.string.snackbar_add_layer_error, label)
+            is LayerException.InvalidFileLayerException -> getString(
+                R.string.snackbar_add_layer_error_invalid_file,
+                label
+            )
+
+            is LayerException.NotSupportedException -> getString(
+                R.string.snackbar_add_layer_error_not_supported,
+                label
+            )
+
+            is LayerException.NotFoundException -> getString(
+                R.string.snackbar_add_layer_error_not_found,
+                label
+            )
+
+            else -> getString(
+                R.string.snackbar_add_layer_error,
+                label
+            )
         }
 
-        view?.also { Snackbar.make(it, message, Snackbar.LENGTH_LONG).show() }
+        view?.also {
+            Snackbar.make(
+                it,
+                message,
+                Snackbar.LENGTH_LONG
+            )
+                .show()
+        }
     }
 
     companion object {
         private const val ARG_MAP_SETTINGS = "arg_map_settings"
+        private const val STATE_STORAGE_REQUEST = "state_storage_request"
+        private const val STORAGE_REQUEST_INITIALIZATION = "initialization"
+        private const val STORAGE_REQUEST_PICKER = "picker"
         private const val LAYER_SETTINGS_DIALOG_FRAGMENT = "layer_settings_dialog_fragment"
 
         // same keys as the ones used by the map preferences screen
