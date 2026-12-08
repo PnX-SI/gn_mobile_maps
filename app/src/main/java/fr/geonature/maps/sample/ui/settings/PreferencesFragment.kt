@@ -1,9 +1,12 @@
 package fr.geonature.maps.sample.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.os.BundleCompat
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -11,6 +14,7 @@ import fr.geonature.maps.sample.R
 import fr.geonature.maps.sample.util.PreferencesUtils.updatePreferences
 import fr.geonature.maps.settings.MapSettings
 import fr.geonature.maps.util.MapSettingsPreferencesUtils
+import org.tinylog.kotlin.Logger
 
 /**
  * Global settings.
@@ -72,6 +76,40 @@ class PreferencesFragment : PreferenceFragmentCompat() {
 
                     true
                 }
+            }
+
+        preferenceScreen.findPreference<Preference>(getString(R.string.preference_category_permissions_all_files_key))
+            ?.apply {
+                isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                onPreferenceClickListener =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Preference.OnPreferenceClickListener {
+                        try {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.fromParts(
+                                        "package",
+                                        it.context.packageName,
+                                        null
+                                    )
+                                )
+                            )
+                        } catch (error: ActivityNotFoundException) {
+                            Logger.warn(error) { "app-specific all files access settings unavailable" }
+                            try {
+                                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                            } catch (fallbackError: ActivityNotFoundException) {
+                                Logger.error(fallbackError) { "all files access settings unavailable" }
+                                Toast.makeText(
+                                    it.context,
+                                    R.string.preference_permissions_settings_unavailable,
+                                    Toast.LENGTH_LONG
+                                )
+                                    .show()
+                            }
+                        }
+                        true
+                    } else null
             }
     }
 
