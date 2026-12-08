@@ -31,13 +31,42 @@ class PreferencesFragmentTest {
 
     @Test
     @Config(sdk = [29])
+    fun `unavailable app permissions settings fall back to app details`() {
+        val (activity, fragment) = createFragment()
+        activity.unavailableActions = setOf("android.intent.action.MANAGE_APP_PERMISSIONS")
+
+        fragment.findPreference<Preference>(activity.getString(R.string.preference_category_permissions_configure_key))!!.performClick()
+
+        val intent = activity.startedIntents.single()
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:${activity.packageName}", intent.data.toString())
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `denied app permissions settings fall back to app details`() {
+        val (activity, fragment) = createFragment()
+        activity.deniedActions = setOf("android.intent.action.MANAGE_APP_PERMISSIONS")
+
+        fragment.findPreference<Preference>(
+            activity.getString(R.string.preference_category_permissions_configure_key)
+        )!!.performClick()
+
+        val intent = activity.startedIntents.single()
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:${activity.packageName}", intent.data.toString())
+    }
+
+    @Test
+    @Config(sdk = [29])
     fun `all files access is hidden before Android 11 and app settings remain available`() {
         val (activity, fragment) = createFragment()
 
         assertFalse(allFilesPreference(fragment).isVisible)
-        fragment.findPreference<Preference>(activity.getString(R.string.preference_category_permissions_configure_key))!!
-            .performClick()
-        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, activity.startedIntents.single().action)
+        fragment.findPreference<Preference>(activity.getString(R.string.preference_category_permissions_configure_key))!!.performClick()
+        val intent = activity.startedIntents.single()
+        assertEquals("android.intent.action.MANAGE_APP_PERMISSIONS", intent.action)
+        assertEquals(activity.packageName, intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME))
     }
 
     @Test
@@ -101,10 +130,12 @@ class PreferencesFragmentTest {
     class TestActivity : AppCompatActivity() {
         val startedIntents = mutableListOf<Intent>()
         var unavailableActions = emptySet<String>()
+        var deniedActions = emptySet<String>()
 
         @Deprecated("Deprecated in Java")
         override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
             if (intent.action in unavailableActions) throw ActivityNotFoundException()
+            if (intent.action in deniedActions) throw SecurityException()
             startedIntents.add(intent)
         }
     }

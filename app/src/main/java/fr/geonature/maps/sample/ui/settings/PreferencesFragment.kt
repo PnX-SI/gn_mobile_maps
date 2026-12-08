@@ -62,17 +62,27 @@ class PreferencesFragment : PreferenceFragmentCompat() {
     private fun configurePermissions() {
         preferenceScreen.findPreference<Preference>(getString(R.string.preference_category_permissions_configure_key))
             ?.apply {
-                onPreferenceClickListener = Preference.OnPreferenceClickListener {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts(
-                                "package",
-                                it.context.packageName,
-                                null
+                onPreferenceClickListener = Preference.OnPreferenceClickListener { preference ->
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            startActivity(
+                                Intent(ACTION_MANAGE_APP_PERMISSIONS).putExtra(
+                                    Intent.EXTRA_PACKAGE_NAME,
+                                    preference.context.packageName
+                                )
+                            )
+                        } else {
+                            throw ActivityNotFoundException("app permissions settings unavailable")
+                        }
+                    }.onFailure { error ->
+                        Logger.warn(error) { "app permissions settings unavailable, opening app details instead..." }
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", preference.context.packageName, null)
                             )
                         )
-                    )
+                    }
 
                     true
                 }
@@ -83,7 +93,7 @@ class PreferencesFragment : PreferenceFragmentCompat() {
                 isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                 onPreferenceClickListener =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Preference.OnPreferenceClickListener {
-                        try {
+                        runCatching {
                             startActivity(
                                 Intent(
                                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -94,12 +104,12 @@ class PreferencesFragment : PreferenceFragmentCompat() {
                                     )
                                 )
                             )
-                        } catch (error: ActivityNotFoundException) {
+                        }.recoverCatching { error ->
                             Logger.warn(error) { "app-specific all files access settings unavailable" }
-                            try {
-                                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                            } catch (fallbackError: ActivityNotFoundException) {
-                                Logger.error(fallbackError) { "all files access settings unavailable" }
+                            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }
+                            .onFailure { error ->
+                                Logger.error(error) { "all files access settings unavailable" }
                                 Toast.makeText(
                                     it.context,
                                     R.string.preference_permissions_settings_unavailable,
@@ -107,7 +117,7 @@ class PreferencesFragment : PreferenceFragmentCompat() {
                                 )
                                     .show()
                             }
-                        }
+
                         true
                     } else null
             }
@@ -115,6 +125,8 @@ class PreferencesFragment : PreferenceFragmentCompat() {
 
     companion object {
 
+        private const val ACTION_MANAGE_APP_PERMISSIONS =
+            "android.intent.action.MANAGE_APP_PERMISSIONS"
         private const val ARG_MAP_SETTINGS = "arg_map_settings"
 
         /**
