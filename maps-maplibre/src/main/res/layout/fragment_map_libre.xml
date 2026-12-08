@@ -41,7 +41,7 @@
             app:tint="@android:color/primary_text_light" />
 
         <fr.geonature.maps.maplibre.ui.widget.RotateCompassButton
-            android:id="@+id/fab_compass"
+            android:id="@+id/fab_ml_compass"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="16dp"

@@ -167,7 +167,7 @@ class MapLibreFragment : Fragment(),
         attributionButton = view.findViewById(R.id.attribution_button)
         scaleBarView = view.findViewById(R.id.scale_bar)
         myLocationButton = view.findViewById(R.id.fab_location)
-        rotateCompassButton = view.findViewById(R.id.fab_compass)
+        rotateCompassButton = view.findViewById(R.id.fab_ml_compass)
         layersFab = view.findViewById<FloatingActionButton>(R.id.fab_layers)
             .also {
                 it.setOnClickListener {

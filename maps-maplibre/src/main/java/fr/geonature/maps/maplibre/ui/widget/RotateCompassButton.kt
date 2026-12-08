@@ -34,7 +34,7 @@ class RotateCompassButton @JvmOverloads constructor(
     private val needleDrawable = RotateDrawable().apply {
         drawable = ContextCompat.getDrawable(
             context,
-            R.drawable.ic_compass
+            R.drawable.ic_ml_compass
         )
         fromDegrees = 0f
         toDegrees = 360f
