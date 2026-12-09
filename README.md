@@ -5,9 +5,36 @@ Small Android Map library based on [osmdroid](http://osmdroid.github.io/osmdroid
 * `mountpoint`: Manage all available internal and external mount points on device
 * `app`: Demo app
 
-See [settings documentation](/maps).
+See [settings documentation](/maps-settings).
 
 Support at least Android 6 (API 23).
+
+## Shared preferences
+
+`maps-settings` provides the common map, permissions and storage XML resources and
+`fr.geonature.maps.util.PreferencesUtils`. Each application owns its settings activity, its
+`PreferenceFragmentCompat`, its arguments and its application-specific preferences.
+
+```kotlin
+override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+    PreferencesUtils.loadPreferences(this)
+    addPreferencesFromResource(R.xml.preferences_about)
+}
+
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    // Read mapSettings from your application's fragment arguments.
+    PreferencesUtils.configurePreferences(this, mapSettings)
+    // Configure application-specific entries, such as the version summary, here.
+}
+```
+
+Loading and configuration are separate: applications can also load the shared XML resources
+`preferences_map`, `preferences_permissions` and `preferences_storage` individually to interleave
+them with their own sections. Configuration sets up common entries present in the screen.
+Map preferences use the same stored keys for osmdroid and MapLibre; missing values are initialized
+from `MapSettings` without overwriting existing user choices. Application version, server, dataset
+and observer logic remains in the application, not in the helper.
 
 ## Full Build
 

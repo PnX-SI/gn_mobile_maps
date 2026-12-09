@@ -5,8 +5,9 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceManager.getDefaultSharedPreferences
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
-import fr.geonature.maps.osmdroid.R
+import fr.geonature.maps.settings.R
 import fr.geonature.maps.settings.MapSettings
+import androidx.core.content.edit
 
 /**
  * Helper about application settings through [Preference].
@@ -66,12 +67,12 @@ object MapSettingsPreferencesUtils {
             ),
         ).forEach {
             if (!getDefaultSharedPreferences(context).contains(it.key)) {
-                getDefaultSharedPreferences(context).edit()
-                    .putBoolean(
+                getDefaultSharedPreferences(context).edit {
+                    putBoolean(
                         it.key,
                         it.value.first
                     )
-                    .apply()
+                }
             }
 
             preferenceScreen?.findPreference<SwitchPreference>(it.key)
@@ -112,12 +113,12 @@ object MapSettingsPreferencesUtils {
         context: Context,
         useOnlineLayer: Boolean
     ) {
-        getDefaultSharedPreferences(context).edit()
-            .putBoolean(
+        getDefaultSharedPreferences(context).edit {
+            putBoolean(
                 context.getString(R.string.preference_category_map_use_online_layers_key),
                 useOnlineLayer
             )
-            .apply()
+        }
     }
 
     /**

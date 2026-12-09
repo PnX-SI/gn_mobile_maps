@@ -1,6 +1,5 @@
 package fr.geonature.maps.sample.ui.settings
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -28,17 +27,20 @@ class PreferencesActivity : AppCompatActivity() {
             MapSettings::class.java
         )
 
-        // display the fragment as the main content
-        val transaction = supportFragmentManager.beginTransaction()
-        transaction.replace(
-            android.R.id.content,
-            PreferencesFragment.newInstance(mapSettings)
-        )
-        transaction.commit()
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .replace(
+                    android.R.id.content,
+                    PreferencesFragment.newInstance(
+                        mapSettings
+                    )
+                )
+                .commit()
+        }
     }
 
     override fun finish() {
-        setResult(Activity.RESULT_OK)
+        setResult(RESULT_OK)
         super.finish()
     }
 

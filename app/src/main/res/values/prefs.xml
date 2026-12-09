@@ -1,18 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="preference_category_permissions">Permissions</string>
-    <string name="preference_category_permissions_configure">Manage permissions</string>
-    <string name="preference_category_permissions_configure_key" translatable="false">permissions</string>
-    <string name="preference_category_permissions_all_files">Manage all files access</string>
-    <string name="preference_category_permissions_all_files_key" translatable="false">permissions_all_files</string>
-    <string name="preference_permissions_settings_unavailable">File access settings are unavailable on this device.</string>
-    <string name="preference_category_storage">Storage</string>
-    <string name="preference_category_storage_key" translatable="false">storage</string>
-    <string name="preference_category_storage_internal">Internal storage</string>
-    <string name="preference_category_storage_internal_key" translatable="false">storage_internal</string>
-    <string name="preference_category_storage_external">External storage</string>
-    <string name="preference_category_storage_external_key" translatable="false">storage_external</string>
     <string name="preference_category_about">About</string>
     <string name="preference_category_about_app_version_key" translatable="false">app_version</string>
     <string name="preference_category_about_app_version">App version</string>

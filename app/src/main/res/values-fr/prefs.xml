@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="preference_category_permissions">Permissions</string>
-    <string name="preference_category_permissions_configure">Gérer les permissions</string>
-    <string name="preference_category_permissions_all_files">Gérer l\'accès à tous les fichiers</string>
-    <string name="preference_permissions_settings_unavailable">Les paramètres d\'accès aux fichiers ne sont pas disponibles sur cet appareil.</string>
-    <string name="preference_category_storage">Mémoire</string>
-    <string name="preference_category_storage_internal">Mémoire interne</string>
-    <string name="preference_category_storage_external">Mémoire externe</string>
     <string name="preference_category_about">À propos</string>
     <string name="preference_category_about_app_version">Version de l\'application</string>
 

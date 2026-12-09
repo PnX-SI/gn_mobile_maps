@@ -12,7 +12,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,6 +31,7 @@ import fr.geonature.maps.maplibre.ui.widget.ScaleBarView
 import fr.geonature.maps.maplibre.ui.widget.ZoomButton
 import fr.geonature.maps.maplibre.util.ManageExternalStoragePermission
 import fr.geonature.maps.settings.MapSettings
+import fr.geonature.maps.util.MapSettingsPreferencesUtils
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -123,6 +123,7 @@ class MapLibreFragment : Fragment(),
 
     private lateinit var mapSettings: MapSettings
     private var pendingStorageRequest: String? = null
+    private var lastGlobalOnlineLayers = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,6 +137,10 @@ class MapLibreFragment : Fragment(),
                     MapSettings::class.java
                 )
             }) { "missing argument $ARG_MAP_SETTINGS" }
+        MapSettingsPreferencesUtils.setDefaultPreferences(requireContext(), mapSettings)
+        val online = MapSettingsPreferencesUtils.useOnlineLayers(requireContext(), mapSettings.useOnlineLayers)
+        lastGlobalOnlineLayers = savedInstanceState?.getBoolean(STATE_GLOBAL_ONLINE_LAYERS) ?: online
+        mapSettings = MapSettings.Builder().from(mapSettings).useOnlineLayers(online).build()
     }
 
     override fun onCreateView(
@@ -255,6 +260,7 @@ class MapLibreFragment : Fragment(),
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_STORAGE_REQUEST, pendingStorageRequest)
+        outState.putBoolean(STATE_GLOBAL_ONLINE_LAYERS, lastGlobalOnlineLayers)
         if (mapViewInitialized) mapView?.onSaveInstanceState(outState)
     }
 
@@ -307,26 +313,21 @@ class MapLibreFragment : Fragment(),
     }
 
     /**
-     * Refreshes the map controls from the shared preferences, falling back on [MapSettings].
+     * Refreshes the map controls from the shared preferences.
      */
     private fun applyPreferences() {
         val context = context ?: return
-        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
 
-        scaleBarView?.visibility = if (preferences.getBoolean(
-                PREF_SHOW_SCALE,
-                mapSettings.showScale
-            )
-        ) View.VISIBLE else View.GONE
-        zoomButton?.visibility = if (preferences.getBoolean(
-                PREF_SHOW_ZOOM,
-                mapSettings.showZoom
-            )
-        ) View.VISIBLE else View.GONE
-        rotateCompassButton?.isCompassEnabled = preferences.getBoolean(
-            PREF_SHOW_COMPASS,
-            mapSettings.showCompass
-        )
+        val online = MapSettingsPreferencesUtils.useOnlineLayers(context, mapSettings.useOnlineLayers)
+        if (online != lastGlobalOnlineLayers) {
+            lastGlobalOnlineLayers = online
+            mapSettings = MapSettings.Builder().from(mapSettings).useOnlineLayers(online).build()
+            layerViewModel.applyGlobalOnlineLayers(online)
+        }
+
+        scaleBarView?.visibility = if (MapSettingsPreferencesUtils.showScale(context)) View.VISIBLE else View.GONE
+        zoomButton?.visibility = if (MapSettingsPreferencesUtils.showZoom(context)) View.VISIBLE else View.GONE
+        rotateCompassButton?.isCompassEnabled = MapSettingsPreferencesUtils.showCompass(context)
 
         mapLibreMap?.uiSettings?.apply {
             isLogoEnabled = false
@@ -334,10 +335,7 @@ class MapLibreFragment : Fragment(),
             isAttributionEnabled = false
             // replaced by RotateCompassButton
             isCompassEnabled = false
-            isRotateGesturesEnabled = preferences.getBoolean(
-                PREF_ROTATION_GESTURE,
-                mapSettings.rotationGesture
-            )
+            isRotateGesturesEnabled = MapSettingsPreferencesUtils.rotationGesture(context)
         }
     }
 
@@ -370,7 +368,9 @@ class MapLibreFragment : Fragment(),
 
         viewLifecycleOwner.lifecycleScope.launch {
             layerViewModel.useOnlineLayers(useOnlineLayers)
-            layerViewModel.load(layers.filter { it.active })
+            layerViewModel.load(layers.filter {
+                it.active || (!lastGlobalOnlineLayers && !useOnlineLayers && it.settings.isOnline())
+            })
         }
     }
 
@@ -440,15 +440,10 @@ class MapLibreFragment : Fragment(),
     companion object {
         private const val ARG_MAP_SETTINGS = "arg_map_settings"
         private const val STATE_STORAGE_REQUEST = "state_storage_request"
+        private const val STATE_GLOBAL_ONLINE_LAYERS = "state_global_online_layers"
         private const val STORAGE_REQUEST_INITIALIZATION = "initialization"
         private const val STORAGE_REQUEST_PICKER = "picker"
         private const val LAYER_SETTINGS_DIALOG_FRAGMENT = "layer_settings_dialog_fragment"
-
-        // same keys as the ones used by the map preferences screen
-        private const val PREF_SHOW_COMPASS = "map_show_compass"
-        private const val PREF_SHOW_SCALE = "map_show_scale"
-        private const val PREF_SHOW_ZOOM = "map_show_zoom"
-        private const val PREF_ROTATION_GESTURE = "map_rotation_gesture"
 
         @JvmStatic
         fun newInstance(mapSettings: MapSettings) = MapLibreFragment().apply {

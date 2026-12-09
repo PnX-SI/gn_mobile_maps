@@ -44,6 +44,7 @@ class LayerViewModel @Inject constructor(
     private val layers = mutableSetOf<LayerState>()
     private var initialized = false
     private var initializationJob: Job? = null
+    private var globalOnlineLayers: Boolean? = null
 
     val isInitialized: Boolean
         get() = initialized
@@ -56,6 +57,7 @@ class LayerViewModel @Inject constructor(
     fun init(mapSettings: MapSettings) {
         if (initialized) return
         initialized = true
+        globalOnlineLayers = mapSettings.useOnlineLayers
 
         Logger.info {
             "preparing all layers:\n${
@@ -96,10 +98,8 @@ class LayerViewModel @Inject constructor(
                 allValidLayers.filter { layer -> layer.getLayerSettings().source.any { it in persistedSelectedSources } }
                     .map { it.select() }
             val selectedLayers = existingSelectedLayers.ifEmpty {
-                val onlineCandidates =
-                    if (mapSettings.useOnlineLayers) listOfNotNull(allValidLayers.firstOrNull { it.settings.isOnline() && it.settings.properties.shownByDefault }
-                        ?: allValidLayers.firstOrNull { it.settings.isOnline() })
-                    else emptyList()
+                val onlineCandidates = listOfNotNull(allValidLayers.firstOrNull { it.settings.isOnline() && it.settings.properties.shownByDefault }
+                    ?: allValidLayers.firstOrNull { it.settings.isOnline() })
                 val localCandidates =
                     allValidLayers.filter { !it.settings.isOnline() && it.settings.properties.shownByDefault }
                         .takeIf { it.isNotEmpty() }
@@ -107,7 +107,7 @@ class LayerViewModel @Inject constructor(
 
                 (onlineCandidates + localCandidates).map { it.select() }
             }.map {
-                it.copy(active = mapSettings.useOnlineLayers || !it.settings.isOnline())
+                it.copy(active = globalOnlineLayers != false || !it.settings.isOnline())
             }
 
             with(layers) {
@@ -115,6 +115,7 @@ class LayerViewModel @Inject constructor(
                 addAll(selectedLayers)
             }
 
+            useOnlineLayers(globalOnlineLayers != false)
             publish()
         }
     }
@@ -162,6 +163,7 @@ class LayerViewModel @Inject constructor(
                 is LayerState.SelectedLayer -> it.copy(active = if (it.settings.isOnline()) useOnlineLayers else true)
                 is LayerState.Error -> it
             }
+
         }
             .also {
                 with(layers) {
@@ -169,6 +171,19 @@ class LayerViewModel @Inject constructor(
                     addAll(it)
                 }
             }
+    }
+
+    /**
+     * Applies a changed global preference without discarding selected online layers.
+     */
+    fun applyGlobalOnlineLayers(useOnlineLayers: Boolean) {
+        globalOnlineLayers = useOnlineLayers
+        if (!initialized) return
+        viewModelScope.launch {
+            initializationJob?.join()
+            useOnlineLayers(globalOnlineLayers ?: return@launch)
+            publish()
+        }
     }
 
     /**

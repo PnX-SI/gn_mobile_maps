@@ -124,8 +124,7 @@ class LayerSettingsRecyclerViewAdapter(private val listener: OnLayerRecyclerView
                 .map { it.first }
 
             listener.onSelectedLayers(
-                selectableLayers.filterIsInstance<LayerState.SelectedLayer>()
-                    .filter { it.active },
+                selectableLayers.filterIsInstance<LayerState.SelectedLayer>(),
                 selectableLayers.any { it.isOnlineAndActive() }
             )
         }

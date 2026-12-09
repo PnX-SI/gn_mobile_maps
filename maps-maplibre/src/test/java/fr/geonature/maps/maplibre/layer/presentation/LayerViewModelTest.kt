@@ -160,4 +160,50 @@ class LayerViewModelTest {
             viewModel.getSelectedLayers()
                 .map { it.settings })
     }
+
+    @Test
+    fun `global online preference changes preserve selected layers and publish the base layer`() =
+        runTest(dispatcher) {
+            coEvery { repository.prepareLayerFromSettings(local, any()) } returns
+                LayerState.Error(LayerException.NotFoundException(local))
+            viewModel.init(settings)
+            runCurrent()
+            assertTrue(viewModel.getSelectedLayers().single().active)
+
+            viewModel.applyGlobalOnlineLayers(false)
+            runCurrent()
+            assertFalse(viewModel.getSelectedLayers().single().active)
+            assertEquals(null, viewModel.baseLayer.value)
+
+            viewModel.applyGlobalOnlineLayers(true)
+            runCurrent()
+            assertTrue(viewModel.getSelectedLayers().single().active)
+            assertTrue(viewModel.baseLayer.value is fr.geonature.maps.maplibre.layer.domain.BaseLayer.Online)
+        }
+
+    @Test
+    fun `global preference changes during initialization use the latest value`() = runTest(dispatcher) {
+        val pending = CompletableDeferred<LayerState>()
+        coEvery { repository.prepareLayerFromSettings(local, any()) } coAnswers { pending.await() }
+        viewModel.init(settings)
+        runCurrent()
+        viewModel.applyGlobalOnlineLayers(false)
+        runCurrent()
+        pending.complete(LayerState.Error(LayerException.NotFoundException(local)))
+        runCurrent()
+        assertFalse(viewModel.getSelectedLayers().single().active)
+        assertEquals(null, viewModel.baseLayer.value)
+    }
+
+    @Test
+    fun `initially disabled online layers remain selected for later activation`() = runTest(dispatcher) {
+        coEvery { repository.prepareLayerFromSettings(local, any()) } returns
+            LayerState.Error(LayerException.NotFoundException(local))
+        viewModel.init(settings.builder().useOnlineLayers(false).build())
+        runCurrent()
+        assertFalse(viewModel.getSelectedLayers().single().active)
+        viewModel.applyGlobalOnlineLayers(true)
+        runCurrent()
+        assertTrue(viewModel.getSelectedLayers().single().active)
+    }
 }

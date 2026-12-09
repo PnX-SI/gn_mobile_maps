@@ -47,13 +47,17 @@ android {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
+    implementation project(':mountpoint')
+
     implementation libs.androidx.core.ktx
+    api libs.androidx.preference.ktx
 
     // Logging
     implementation libs.tinylog.api.kotlin
     runtimeOnly libs.tinylog.impl
 
     // Testing dependencies
+    testImplementation libs.androidx.appcompat
     testImplementation libs.androidx.core.testing
     testImplementation libs.androidx.core
     testImplementation libs.androidx.junit

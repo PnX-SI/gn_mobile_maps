@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="preference_category_map">Map</string>
+    <string name="preference_category_map_use_online_layers_key" translatable="false">map_use_online_source</string>
+    <string name="preference_category_map_use_online_layers">Use online source</string>
+    <string name="preference_category_map_show_compass_key" translatable="false">map_show_compass</string>
+    <string name="preference_category_map_show_compass">Display the compass</string>
+    <string name="preference_category_map_show_scale_key" translatable="false">map_show_scale</string>
+    <string name="preference_category_map_show_scale">Display the map scale</string>
+    <string name="preference_category_map_show_zoom_key" translatable="false">map_show_zoom</string>
+    <string name="preference_category_map_show_zoom">Display the zoom control</string>
+    <string name="preference_category_map_rotation_key" translatable="false">map_rotation_gesture</string>
+    <string name="preference_category_map_rotation">Activate rotation gesture</string>
+    <string name="preference_category_permissions">Permissions</string>
+    <string name="preference_category_permissions_configure">Manage permissions</string>
+    <string name="preference_category_permissions_configure_key" translatable="false">permissions</string>
+    <string name="preference_category_permissions_all_files">Manage all files access</string>
+    <string name="preference_category_permissions_all_files_key" translatable="false">permissions_all_files</string>
+    <string name="preference_permissions_settings_unavailable">File access settings are unavailable on this device.</string>
+    <string name="preference_category_storage">Storage</string>
+    <string name="preference_category_storage_key" translatable="false">storage</string>
+    <string name="preference_category_storage_internal">Internal storage</string>
+    <string name="preference_category_storage_internal_key" translatable="false">storage_internal</string>
+    <string name="preference_category_storage_external">External storage</string>
+    <string name="preference_category_storage_external_key" translatable="false">storage_external</string>
+
+</resources>
