@@ -206,12 +206,6 @@ class MapLibreFragment : Fragment(),
             configure(map)
             zoomButton?.setMap(map)
             rotateCompassButton?.setMap(map)
-            layerViewModel.baseLayer.observe(viewLifecycleOwner) {
-                showBaseLayer(
-                    map,
-                    it
-                )
-            }
             myLocationButton?.setListener(object : MyLocationButton.OnMyLocationButtonListener {
                 override fun getMap() = map
 
@@ -222,6 +216,13 @@ class MapLibreFragment : Fragment(),
                     requestLocationPermission.launch(permission)
                 }
             })
+            // Observation can synchronously load a style, so bind the location overlay first.
+            layerViewModel.baseLayer.observe(viewLifecycleOwner) {
+                showBaseLayer(
+                    map,
+                    it
+                )
+            }
         }
 
         val state = lifecycle.currentState
