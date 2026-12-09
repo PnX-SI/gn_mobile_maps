@@ -98,9 +98,9 @@ class MyLocationOverlay(
             ).withProperties(
                 PropertyFactory.circleRadius(0f),
                 PropertyFactory.circleColor(COLOR),
-                PropertyFactory.circleOpacity(0.19f),
+                PropertyFactory.circleOpacity(0.2f),
                 PropertyFactory.circleStrokeColor(COLOR),
-                PropertyFactory.circleStrokeOpacity(0.38f),
+                PropertyFactory.circleStrokeOpacity(0.33f),
                 PropertyFactory.circleStrokeWidth(1f),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
             )
@@ -113,7 +113,7 @@ class MyLocationOverlay(
                 PropertyFactory.circleRadius(POSITION_RADIUS_DP),
                 PropertyFactory.circleColor(COLOR),
                 PropertyFactory.circleStrokeColor(Color.WHITE),
-                PropertyFactory.circleStrokeWidth(3f)
+                PropertyFactory.circleStrokeWidth(2f)
             )
         )
         style.addLayer(
@@ -394,7 +394,7 @@ class MyLocationOverlay(
         internal const val ARROW_IMAGE_ID = "geonature-my-location-arrow-image"
         internal const val PROPERTY_BEARING = "bearing"
 
-        private const val COLOR = "#0000FF"
+        private const val COLOR = "#2A65A3"
         private const val POSITION_RADIUS_DP = 8f
         private const val ARROW_IMAGE_SIZE_DP = 48
         private const val MIN_TIME_MS = 10 * 1000L
