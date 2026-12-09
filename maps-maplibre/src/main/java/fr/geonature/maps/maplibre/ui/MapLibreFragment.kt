@@ -217,8 +217,8 @@ class MapLibreFragment : Fragment(),
                 }
             })
             // Observation can synchronously load a style, so bind the location overlay first.
-            layerViewModel.baseLayer.observe(viewLifecycleOwner) {
-                showBaseLayer(
+            layerViewModel.baseLayers.observe(viewLifecycleOwner) {
+                showBaseLayers(
                     map,
                     it
                 )
@@ -340,23 +340,24 @@ class MapLibreFragment : Fragment(),
         }
     }
 
-    private fun showBaseLayer(
+    private fun showBaseLayers(
         map: MapLibreMap,
-        baseLayer: BaseLayer?
+        baseLayers: List<BaseLayer>
     ) {
         Logger.info {
-            when (baseLayer) {
-                is BaseLayer.Local -> "base layer: local layer '${baseLayer.settings.label}' (${baseLayer.file})"
-                is BaseLayer.Online -> "base layer: online layer '${baseLayer.settings.label}'"
-                null -> "no base layer found"
-            }
+            baseLayers.joinToString("\n") { baseLayer ->
+                when (baseLayer) {
+                    is BaseLayer.Local -> "base layer: local layer '${baseLayer.settings.label}' (${baseLayer.file})"
+                    is BaseLayer.Online -> "base layer: online layer '${baseLayer.settings.label}'"
+                }
+            }.ifEmpty { "no base layer found" }
         }
 
-        map.setStyle(BaseLayerStyleFactory.build(baseLayer)) { style ->
+        map.setStyle(BaseLayerStyleFactory.build(baseLayers)) { style ->
             myLocationButton?.onStyleLoaded(style)
         }
 
-        attributionButton?.attribution = BaseLayerStyleFactory.attribution(baseLayer)
+        attributionButton?.attribution = BaseLayerStyleFactory.attribution(baseLayers)
     }
 
     override fun onSelectedLayers(

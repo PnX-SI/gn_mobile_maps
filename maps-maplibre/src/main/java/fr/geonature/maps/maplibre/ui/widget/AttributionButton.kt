@@ -10,7 +10,7 @@ import fr.geonature.maps.maplibre.R
 import fr.geonature.maps.maplibre.util.ThemeUtils
 
 /**
- * Button showing the attribution notice of the current base layer in a [Snackbar] (HTML links are
+ * Button showing the attribution notices of visible base layers in a [Snackbar] (HTML links are
  * supported). The button is hidden as long as there is no attribution to display.
  *
  * @author S. Grimault

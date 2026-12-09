@@ -4,14 +4,13 @@ import android.net.Uri
 import fr.geonature.maps.maplibre.layer.presentation.LayerViewModel
 import fr.geonature.maps.settings.LayerSettings
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Unit tests about [LayerState] and [LayerViewModel.toBaseLayer].
+ * Unit tests about [LayerState] and [LayerViewModel.toBaseLayers].
  *
  * @author S. Grimault
  */
@@ -36,13 +35,13 @@ class LayerStateTest {
     fun `should select an online base layer`() {
         val selected = LayerState.SelectedLayer(settings, listOf(Uri.parse("https://a.tile.openstreetmap.org")))
 
-        assertTrue(LayerViewModel.toBaseLayer(listOf(selected)) is BaseLayer.Online)
+        assertTrue(LayerViewModel.toBaseLayers(listOf(selected)).single() is BaseLayer.Online)
     }
 
     @Test
     fun `should not select inactive layers`() {
         val selected = LayerState.SelectedLayer(settings, emptyList(), active = false)
 
-        assertNull(LayerViewModel.toBaseLayer(listOf(selected)))
+        assertTrue(LayerViewModel.toBaseLayers(listOf(selected)).isEmpty())
     }
 }

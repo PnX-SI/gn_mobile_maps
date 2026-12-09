@@ -8,7 +8,7 @@ import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
 
 /**
- * Builds a MapLibre [Style.Builder] from a [BaseLayer].
+ * Builds a MapLibre [Style.Builder] from base layers ordered from bottom to top.
  *
  * @author S. Grimault
  */
@@ -21,14 +21,26 @@ object BaseLayerStyleFactory {
     private const val EMPTY_STYLE = """{"version":8,"sources":{},"layers":[]}"""
 
     fun build(baseLayer: BaseLayer?): Style.Builder {
-        val builder = Style.Builder()
+        return build(listOfNotNull(baseLayer))
+    }
 
-        if (baseLayer == null) return builder.fromJson(EMPTY_STYLE)
+    fun build(baseLayers: List<BaseLayer>): Style.Builder {
+        val builder = Style.Builder().fromJson(EMPTY_STYLE)
 
+        baseLayers.forEachIndexed { index, baseLayer ->
+            val sourceId = "$SOURCE_ID-$index"
+            builder.withSource(source(baseLayer, sourceId))
+                .withLayer(RasterLayer("$LAYER_ID-$index", sourceId))
+        }
+
+        return builder
+    }
+
+    private fun source(baseLayer: BaseLayer, sourceId: String): RasterSource {
         val tileSize = baseLayer.settings.properties.tileSizePixels.takeIf { it > 0 } ?: DEFAULT_TILE_SIZE
-        val source = when (baseLayer) {
+        return when (baseLayer) {
             is BaseLayer.Online -> RasterSource(
-                SOURCE_ID,
+                sourceId,
                 TileSet(
                     "2.1.0",
                     *baseLayer.tileUrls.toTypedArray()
@@ -42,14 +54,21 @@ object BaseLayerStyleFactory {
                 tileSize
             )
             is BaseLayer.Local -> RasterSource(
-                SOURCE_ID,
+                sourceId,
                 localSourceUri(baseLayer),
                 tileSize
             )
         }
+    }
 
-        return builder.withSource(source)
-            .withLayer(RasterLayer(LAYER_ID, SOURCE_ID))
+    /**
+     * Gets distinct attribution notices for all visible base layers.
+     */
+    fun attribution(baseLayers: List<BaseLayer>): String? {
+        return baseLayers.mapNotNull { attribution(it) }
+            .distinct()
+            .joinToString("<br>")
+            .takeIf { it.isNotBlank() }
     }
 
     /**

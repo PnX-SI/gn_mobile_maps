@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 /**
  * [LayerState] view model: resolves all layers declared in [MapSettings], keeps track of the
- * selected ones and exposes the [BaseLayer] to show on the map.
+ * selected ones and exposes the [BaseLayer] list to show on the map, from bottom to top.
  *
  * @author S. Grimault
  */
@@ -38,8 +38,8 @@ class LayerViewModel @Inject constructor(
     private val _selectedLayers = MutableLiveData<Set<LayerState.SelectedLayer>>()
     val selectedLayers: LiveData<Set<LayerState.SelectedLayer>> = _selectedLayers
 
-    private val _baseLayer = MutableLiveData<BaseLayer?>()
-    val baseLayer: LiveData<BaseLayer?> = _baseLayer
+    private val _baseLayers = MutableLiveData<List<BaseLayer>>()
+    val baseLayers: LiveData<List<BaseLayer>> = _baseLayers
 
     private val layers = mutableSetOf<LayerState>()
     private var initialized = false
@@ -256,32 +256,34 @@ class LayerViewModel @Inject constructor(
 
         _allLayers.postValue(layers.toSet())
         _selectedLayers.postValue(selected.toSet())
-        _baseLayer.postValue(toBaseLayer(selected))
+        _baseLayers.postValue(toBaseLayers(selected))
     }
 
     companion object {
 
         /**
-         * Gets the [BaseLayer] to show from the given selected layers: the first active local tiles
-         * layer which still exists, otherwise the first active online layer.
+         * Gets active tiles layers from bottom to top: one online layer, then all readable local
+         * tiles sources. Local layers follow the settings order regardless of selection order.
          */
-        internal fun toBaseLayer(selectedLayers: List<LayerState.SelectedLayer>): BaseLayer? {
+        internal fun toBaseLayers(selectedLayers: List<LayerState.SelectedLayer>): List<BaseLayer> {
             val tilesLayers = selectedLayers.filter { it.active && it.settings.getType() == LayerType.TILES }
-
-            return tilesLayers.filter { !it.settings.isOnline() }
+                .sorted()
+            val onlineLayer = tilesLayers.filter { it.settings.isOnline() }
                 .firstNotNullOfOrNull { layer ->
-                    layer.source.firstNotNullOfOrNull { uri ->
-                        runCatching { uri.toFile() }.getOrNull()
-                            ?.takeIf { it.isFile && it.canRead() }
-                    }
-                        ?.let { BaseLayer.Local(layer.settings, it) }
+                    TileUrlTemplates.fromLayerSettings(layer.settings)
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { BaseLayer.Online(layer.settings, it) }
                 }
-                ?: tilesLayers.filter { it.settings.isOnline() }
-                    .firstNotNullOfOrNull { layer ->
-                        TileUrlTemplates.fromLayerSettings(layer.settings)
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { BaseLayer.Online(layer.settings, it) }
+            val localLayers = tilesLayers.filter { !it.settings.isOnline() }
+                .flatMap { layer ->
+                    layer.source.mapNotNull { uri ->
+                        uri.takeIf { it.scheme == "file" }?.toFile()
+                            ?.takeIf { it.isFile && it.canRead() }
+                            ?.let { BaseLayer.Local(layer.settings, it) }
                     }
+                }
+
+            return listOfNotNull(onlineLayer) + localLayers
         }
     }
 }

@@ -9,6 +9,14 @@ See [settings documentation](/maps-settings).
 
 Support at least Android 6 (API 23).
 
+## MapLibre base layers
+
+The layer selection dialog allows one online base layer and multiple embedded tiles layers
+(`.mbtiles` or `.pmtiles`) to be selected together. The online layer is always drawn below the
+selected embedded layers. Embedded layers are drawn in settings order, with later layers on top;
+all resolved files of each selected layer are included. Disabling online layers leaves the
+embedded layers visible.
+
 ## Shared preferences
 
 `maps-settings` provides the common map, permissions and storage XML resources and

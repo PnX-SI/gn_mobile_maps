@@ -4,7 +4,7 @@ import fr.geonature.maps.settings.LayerSettings
 import java.io.File
 
 /**
- * The base layer to show on the map.
+ * A base tiles layer to show on the map, possibly stacked with other base layers.
  *
  * @author S. Grimault
  */

@@ -3,9 +3,11 @@ package fr.geonature.maps.maplibre.layer.presentation
 import android.net.Uri
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.test.core.app.ApplicationProvider
+import fr.geonature.maps.maplibre.layer.domain.BaseLayer
 import fr.geonature.maps.maplibre.layer.domain.LayerState
 import fr.geonature.maps.maplibre.layer.error.LayerException
 import fr.geonature.maps.maplibre.layer.repository.ILayerRepository
+import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.MapSettings
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -26,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -39,6 +42,9 @@ import org.robolectric.RobolectricTestRunner
 class LayerViewModelTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = mockk<ILayerRepository>()
@@ -173,12 +179,12 @@ class LayerViewModelTest {
             viewModel.applyGlobalOnlineLayers(false)
             runCurrent()
             assertFalse(viewModel.getSelectedLayers().single().active)
-            assertEquals(null, viewModel.baseLayer.value)
+            assertEquals(emptyList<BaseLayer>(), viewModel.baseLayers.value)
 
             viewModel.applyGlobalOnlineLayers(true)
             runCurrent()
             assertTrue(viewModel.getSelectedLayers().single().active)
-            assertTrue(viewModel.baseLayer.value is fr.geonature.maps.maplibre.layer.domain.BaseLayer.Online)
+            assertTrue(viewModel.baseLayers.value?.single() is BaseLayer.Online)
         }
 
     @Test
@@ -192,7 +198,7 @@ class LayerViewModelTest {
         pending.complete(LayerState.Error(LayerException.NotFoundException(local)))
         runCurrent()
         assertFalse(viewModel.getSelectedLayers().single().active)
-        assertEquals(null, viewModel.baseLayer.value)
+        assertEquals(emptyList<BaseLayer>(), viewModel.baseLayers.value)
     }
 
     @Test
@@ -206,4 +212,78 @@ class LayerViewModelTest {
         runCurrent()
         assertTrue(viewModel.getSelectedLayers().single().active)
     }
+
+    @Test
+    fun `online base layer stays below all selected local files in settings order`() {
+        val mbtiles = temporaryFolder.newFile("first.mbtiles")
+        val extra = temporaryFolder.newFile("extra.mbtiles")
+        val pmtiles = temporaryFolder.newFile("second.pmtiles")
+        val first = LayerSettings.Builder.newInstance().from(local).order(1).build()
+        val second = LayerSettings.Builder.newInstance()
+            .label("second")
+            .addSource("second.pmtiles")
+            .order(2)
+            .build()
+
+        val result = LayerViewModel.toBaseLayers(
+            listOf(
+                LayerState.SelectedLayer(second, listOf(Uri.fromFile(pmtiles))),
+                LayerState.SelectedLayer(online, online.getSourcesAsUri()),
+                LayerState.SelectedLayer(first, listOf(Uri.fromFile(mbtiles), Uri.fromFile(extra)))
+            )
+        )
+
+        assertEquals(
+            listOf(
+                BaseLayer.Online(online, listOf("https://a.tile.openstreetmap.org/{z}/{x}/{y}.png")),
+                BaseLayer.Local(first, mbtiles),
+                BaseLayer.Local(first, extra),
+                BaseLayer.Local(second, pmtiles)
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun `inactive missing and non tiles layers are excluded without hiding valid tiles`() {
+        val file = temporaryFolder.newFile("valid.mbtiles")
+        val vector = LayerSettings.Builder.newInstance()
+            .label("vector")
+            .addSource("features.geojson")
+            .build()
+
+        assertEquals(
+            listOf(BaseLayer.Local(local, file)),
+            LayerViewModel.toBaseLayers(
+                listOf(
+                    LayerState.SelectedLayer(online, online.getSourcesAsUri(), active = false),
+                    LayerState.SelectedLayer(local, listOf(Uri.parse("file:///missing.mbtiles"), Uri.fromFile(file))),
+                    LayerState.SelectedLayer(vector, listOf(Uri.fromFile(file)))
+                )
+            )
+        )
+        assertEquals(emptyList<BaseLayer>(), LayerViewModel.toBaseLayers(emptyList()))
+    }
+
+    @Test
+    fun `changing selection and online availability preserves remaining local base layers`() =
+        runTest(dispatcher) {
+            val file = temporaryFolder.newFile("local.mbtiles")
+            coEvery { repository.prepareLayerFromSettings(local, any()) } returns
+                LayerState.Layer(local, listOf(Uri.fromFile(file)))
+            viewModel.init(settings)
+            runCurrent()
+            assertEquals(listOf(online, local), viewModel.baseLayers.value?.map { it.settings })
+
+            viewModel.applyGlobalOnlineLayers(false)
+            runCurrent()
+            assertEquals(listOf(BaseLayer.Local(local, file)), viewModel.baseLayers.value)
+
+            viewModel.applyGlobalOnlineLayers(true)
+            runCurrent()
+            assertEquals(listOf(online, local), viewModel.baseLayers.value?.map { it.settings })
+
+            viewModel.load(viewModel.getSelectedLayers().filter { it.settings.isOnline() })
+            assertEquals(listOf(online), viewModel.baseLayers.value?.map { it.settings })
+        }
 }
