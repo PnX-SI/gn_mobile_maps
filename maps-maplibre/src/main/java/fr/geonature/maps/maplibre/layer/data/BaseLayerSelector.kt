@@ -1,7 +1,7 @@
 package fr.geonature.maps.maplibre.layer.data
 
 import fr.geonature.maps.maplibre.layer.TileUrlTemplates
-import fr.geonature.maps.maplibre.layer.domain.BaseLayer
+import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.LayerType
 import fr.geonature.maps.settings.MapSettings
@@ -30,13 +30,13 @@ object BaseLayerSelector {
     fun select(
         mapSettings: MapSettings,
         resolveLocalFiles: (LayerSettings) -> List<File>
-    ): BaseLayer? {
+    ): MapLayer? {
         val tilesLayers = mapSettings.layersSettings.filter { it.getType() == LayerType.TILES }
         val localLayer = tilesLayers.filter { !it.isOnline() }
             .let { layers -> layers.filter { it.properties.shownByDefault } + layers.filterNot { it.properties.shownByDefault } }
             .firstNotNullOfOrNull { layerSettings ->
                 resolveLocalFiles(layerSettings).firstOrNull { it.isFile && it.canRead() }
-                    ?.let { BaseLayer.Local(layerSettings, it) }
+                    ?.let { MapLayer.LocalTiles(layerSettings, it) }
             }
 
         if (localLayer != null) return localLayer
@@ -52,7 +52,7 @@ object BaseLayerSelector {
             ?.let { layerSettings ->
                 TileUrlTemplates.fromLayerSettings(layerSettings)
                     .takeIf { it.isNotEmpty() }
-                    ?.let { BaseLayer.Online(layerSettings, it) }
+                    ?.let { MapLayer.OnlineTiles(layerSettings, it) }
             }
     }
 }

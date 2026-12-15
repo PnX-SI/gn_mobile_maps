@@ -16,9 +16,9 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import fr.geonature.maps.maplibre.R
-import fr.geonature.maps.maplibre.layer.domain.BaseLayer
-import fr.geonature.maps.maplibre.layer.data.BaseLayerStyleFactory
+import fr.geonature.maps.maplibre.layer.data.MapLayerStyleFactory
 import fr.geonature.maps.maplibre.layer.domain.LayerState
+import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.maplibre.layer.error.LayerException
 import fr.geonature.maps.maplibre.layer.presentation.LayerViewModel
 import fr.geonature.maps.maplibre.settings.toMapLibreLatLng
@@ -48,9 +48,9 @@ import org.tinylog.kotlin.Logger
  * Edit mode settings are ignored.
  *
  * Layers can be selected with a [LayerSettingsBottomSheetDialogFragment] and local layers can be
- * added from the device storage. The base layer is the first selected embedded tiles layer
- * (`mbtiles` or `pmtiles`) if any, otherwise the selected online layer. Vector layers are not
- * rendered yet.
+ * added from the device storage. The base layer is the selected online layer, when enabled,
+ * followed by selected embedded tiles layers (`mbtiles` or `pmtiles`). Selected GeoJSON vector
+ * layers are drawn above all tile layers.
  *
  * @author S. Grimault
  */
@@ -217,11 +217,8 @@ class MapLibreFragment : Fragment(),
                 }
             })
             // Observation can synchronously load a style, so bind the location overlay first.
-            layerViewModel.baseLayers.observe(viewLifecycleOwner) {
-                showBaseLayers(
-                    map,
-                    it
-                )
+            layerViewModel.mapLayers.observe(viewLifecycleOwner) {
+                showMapLayers(map, it)
             }
         }
 
@@ -340,24 +337,25 @@ class MapLibreFragment : Fragment(),
         }
     }
 
-    private fun showBaseLayers(
+    private fun showMapLayers(
         map: MapLibreMap,
-        baseLayers: List<BaseLayer>
+        mapLayers: List<MapLayer>
     ) {
         Logger.info {
-            baseLayers.joinToString("\n") { baseLayer ->
-                when (baseLayer) {
-                    is BaseLayer.Local -> "base layer: local layer '${baseLayer.settings.label}' (${baseLayer.file})"
-                    is BaseLayer.Online -> "base layer: online layer '${baseLayer.settings.label}'"
+            mapLayers.joinToString("\n") { mapLayer ->
+                when (mapLayer) {
+                    is MapLayer.LocalTiles -> "local tiles layer '${mapLayer.settings.label}' (${mapLayer.file})"
+                    is MapLayer.OnlineTiles -> "online tiles layer '${mapLayer.settings.label}'"
+                    is MapLayer.GeoJson -> "GeoJSON layer '${mapLayer.settings.label}'"
                 }
-            }.ifEmpty { "no base layer found" }
+            }.ifEmpty { "no map layer found" }
         }
 
-        map.setStyle(BaseLayerStyleFactory.build(baseLayers)) { style ->
+        map.setStyle(MapLayerStyleFactory.build(mapLayers)) { style ->
             myLocationButton?.onStyleLoaded(style)
         }
 
-        attributionButton?.attribution = BaseLayerStyleFactory.attribution(baseLayers)
+        attributionButton?.attribution = MapLayerStyleFactory.attribution(mapLayers)
     }
 
     override fun onSelectedLayers(

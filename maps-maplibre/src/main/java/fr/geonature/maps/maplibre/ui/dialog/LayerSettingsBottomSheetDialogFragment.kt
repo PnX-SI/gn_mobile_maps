@@ -18,8 +18,8 @@ import fr.geonature.maps.maplibre.layer.domain.LayerState
 import fr.geonature.maps.maplibre.layer.presentation.LayerViewModel
 
 /**
- * Bottom sheet to let the user select the [LayerState.Layer] to show on the map and to add a local
- * layer.
+ * Bottom sheet to let the user select raster and vector [LayerState.Layer] instances to show on
+ * the map and to add a local layer.
  *
  * The listener is either the one set with [setOnLayerSettingsDialogFragmentListener] or the parent
  * fragment if it implements [OnLayerSettingsDialogFragmentListener]. The [LayerViewModel] is shared

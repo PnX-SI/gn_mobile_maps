@@ -5,9 +5,9 @@ import android.os.Parcelable
 import androidx.annotation.ColorInt
 import androidx.annotation.FloatRange
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.toColorInt
 import kotlinx.parcelize.Parcelize
 import java.io.Serializable
-import androidx.core.graphics.toColorInt
 
 /**
  * Layer style to apply.
@@ -42,14 +42,14 @@ data class LayerStyleSettings(
         internal var color: Int = Color.DKGRAY
             private set
 
-        internal var weight: Int = 8
+        internal var weight: Int = 4
             private set
 
-        internal var fill: Boolean = false
+        internal var fill: Boolean = true
             private set
 
         @ColorInt
-        internal var fillColor: Int = Color.TRANSPARENT
+        internal var fillColor: Int = Color.DKGRAY
             private set
 
         @FloatRange(
@@ -166,6 +166,9 @@ data class LayerStyleSettings(
             }
 
         fun build(): LayerStyleSettings {
+            opacity(opacity)
+            fillOpacity(fillOpacity)
+
             return LayerStyleSettings(this)
         }
 
@@ -174,4 +177,5 @@ data class LayerStyleSettings(
                 Builder()
         }
     }
+
 }

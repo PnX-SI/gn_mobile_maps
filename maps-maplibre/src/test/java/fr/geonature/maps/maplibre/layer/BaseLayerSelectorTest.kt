@@ -1,7 +1,7 @@
 package fr.geonature.maps.maplibre.layer
 
 import fr.geonature.maps.maplibre.layer.data.BaseLayerSelector
-import fr.geonature.maps.maplibre.layer.domain.BaseLayer
+import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.settings.LayerPropertiesSettings
 import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.MapSettings
@@ -47,7 +47,7 @@ class BaseLayerSelectorTest {
 
         val baseLayer = BaseLayerSelector.select(mapSettings) { emptyList() }
 
-        assertTrue(baseLayer is BaseLayer.Online)
+        assertTrue(baseLayer is MapLayer.OnlineTiles)
         assertEquals(
             ignOnline.label,
             baseLayer?.settings?.label
@@ -80,10 +80,10 @@ class BaseLayerSelectorTest {
             }
         }
 
-        assertTrue(baseLayer is BaseLayer.Local)
+        assertTrue(baseLayer is MapLayer.LocalTiles)
         assertEquals(
             mbtiles,
-            (baseLayer as BaseLayer.Local).file
+            (baseLayer as MapLayer.LocalTiles).file
         )
     }
 
@@ -99,9 +99,10 @@ class BaseLayerSelectorTest {
             )
             .build()
 
-        val baseLayer = BaseLayerSelector.select(mapSettings) { listOf(File("/does/not/exist.mbtiles")) }
+        val baseLayer =
+            BaseLayerSelector.select(mapSettings) { listOf(File("/does/not/exist.mbtiles")) }
 
-        assertTrue(baseLayer is BaseLayer.Online)
+        assertTrue(baseLayer is MapLayer.OnlineTiles)
         assertEquals(
             "OSM",
             baseLayer?.settings?.label
@@ -138,7 +139,7 @@ class BaseLayerSelectorTest {
 
         assertEquals(
             second,
-            (baseLayer as BaseLayer.Local).file
+            (baseLayer as MapLayer.LocalTiles).file
         )
     }
 
@@ -174,4 +175,3 @@ class BaseLayerSelectorTest {
         assertNotNull(TileUrlTemplates.defaultAttribution(templates.first()))
     }
 }
-

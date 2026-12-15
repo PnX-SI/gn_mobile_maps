@@ -202,7 +202,7 @@ class MapSettingsReaderTest {
                         listOf("nantes.wkt"),
                         order = 1,
                         LayerPropertiesSettings(
-                            style = LayerStyleSettings()
+                            style = LayerStyleSettings.Builder().build()
                         )
                     )
                 ),

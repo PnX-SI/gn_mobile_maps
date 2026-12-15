@@ -4,27 +4,39 @@ import fr.geonature.maps.settings.LayerSettings
 import java.io.File
 
 /**
- * A base tiles layer to show on the map, possibly stacked with other base layers.
+ * A resolved layer to show on the map.
+ *
+ * Layers are ordered using their [LayerSettings].
  *
  * @author S. Grimault
  */
-sealed class BaseLayer {
+sealed class MapLayer : Comparable<MapLayer> {
 
     abstract val settings: LayerSettings
+
+    override fun compareTo(other: MapLayer): Int = settings.compareTo(other.settings)
 
     /**
      * An online raster tiles layer, described by one or more `{z}/{x}/{y}` tile URL templates.
      */
-    data class Online(
+    data class OnlineTiles(
         override val settings: LayerSettings,
         val tileUrls: List<String>
-    ) : BaseLayer()
+    ) : MapLayer()
 
     /**
      * An embedded tiles layer (`mbtiles` or `pmtiles`) read from the local storage.
      */
-    data class Local(
+    data class LocalTiles(
         override val settings: LayerSettings,
         val file: File
-    ) : BaseLayer()
+    ) : MapLayer()
+
+    /**
+     * A local GeoJSON layer ready to be added to a MapLibre style.
+     */
+    data class GeoJson(
+        override val settings: LayerSettings,
+        val geoJson: String
+    ) : MapLayer()
 }

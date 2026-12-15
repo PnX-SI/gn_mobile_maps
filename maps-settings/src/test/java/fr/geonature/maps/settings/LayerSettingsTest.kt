@@ -1,7 +1,9 @@
 package fr.geonature.maps.settings
 
+import android.graphics.Color
 import android.net.Uri
 import android.os.Parcel
+import androidx.core.graphics.ColorUtils
 import kotlinx.parcelize.parcelableCreator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,7 +76,7 @@ class LayerSettingsTest {
                 listOf("nantes.wkt"),
                 order = 0,
                 LayerPropertiesSettings(
-                    style = LayerStyleSettings()
+                    style = LayerStyleSettings.Builder().build()
                 )
             ),
             LayerSettings.Builder.newInstance()
@@ -90,7 +92,7 @@ class LayerSettingsTest {
                 order = 0,
                 LayerPropertiesSettings(
                     attribution = "Some attribution",
-                    style = LayerStyleSettings()
+                    style = LayerStyleSettings.Builder().build()
                 )
             ),
             LayerSettings.Builder.newInstance()
@@ -103,6 +105,17 @@ class LayerSettingsTest {
                 .addSource("nantes.geojson")
                 .build()
         )
+    }
+
+    @Test
+    fun `default vector style uses black strokes and translucent black polygon fill`() {
+        val style = LayerStyleSettings.Builder().build()
+
+        assertEquals(true, style.stroke)
+        assertEquals(Color.DKGRAY, style.color)
+        assertEquals(4, style.weight)
+        assertEquals(true, style.fill)
+        assertEquals(ColorUtils.setAlphaComponent(Color.DKGRAY, 51), style.fillColor)
     }
 
     @Test

@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Unit tests about [LayerState] and [LayerViewModel.toBaseLayers].
+ * Unit tests about [LayerState] and [LayerViewModel.toMapLayers].
  *
  * @author S. Grimault
  */
@@ -35,13 +35,13 @@ class LayerStateTest {
     fun `should select an online base layer`() {
         val selected = LayerState.SelectedLayer(settings, listOf(Uri.parse("https://a.tile.openstreetmap.org")))
 
-        assertTrue(LayerViewModel.toBaseLayers(listOf(selected)).single() is BaseLayer.Online)
+        assertTrue(LayerViewModel.toMapLayers(listOf(selected)).single() is MapLayer.OnlineTiles)
     }
 
     @Test
     fun `should not select inactive layers`() {
         val selected = LayerState.SelectedLayer(settings, emptyList(), active = false)
 
-        assertTrue(LayerViewModel.toBaseLayers(listOf(selected)).isEmpty())
+        assertTrue(LayerViewModel.toMapLayers(listOf(selected)).isEmpty())
     }
 }

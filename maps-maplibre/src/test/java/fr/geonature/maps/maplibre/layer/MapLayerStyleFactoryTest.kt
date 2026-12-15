@@ -1,8 +1,8 @@
 package fr.geonature.maps.maplibre.layer
 
 import androidx.test.core.app.ApplicationProvider
-import fr.geonature.maps.maplibre.layer.data.BaseLayerStyleFactory
-import fr.geonature.maps.maplibre.layer.domain.BaseLayer
+import fr.geonature.maps.maplibre.layer.data.MapLayerStyleFactory
+import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.settings.LayerPropertiesSettings
 import fr.geonature.maps.settings.LayerSettings
 import org.junit.Assert.assertEquals
@@ -20,12 +20,12 @@ import org.robolectric.shadow.api.Shadow
 import java.io.File
 
 /**
- * Unit tests about [BaseLayerStyleFactory].
+ * Unit tests about [MapLayerStyleFactory].
  *
  * @author S. Grimault
  */
 @RunWith(RobolectricTestRunner::class)
-class BaseLayerStyleFactoryTest {
+class MapLayerStyleFactoryTest {
 
     @Test
     @Config(shadows = [ShadowRasterSource::class, ShadowRasterLayer::class])
@@ -35,11 +35,20 @@ class BaseLayerStyleFactoryTest {
             .label("tiles")
             .addSource("https://a.tile.openstreetmap.org")
             .build()
-        val builder = BaseLayerStyleFactory.build(
+        val builder = MapLayerStyleFactory.build(
             listOf(
-                BaseLayer.Online(settings, TileUrlTemplates.fromLayerSettings(settings)),
-                BaseLayer.Local(settings, File("/maps/first.mbtiles")),
-                BaseLayer.Local(settings, File("/maps/second.pmtiles"))
+                MapLayer.OnlineTiles(
+                    settings,
+                    TileUrlTemplates.fromLayerSettings(settings)
+                ),
+                MapLayer.LocalTiles(
+                    settings,
+                    File("/maps/first.mbtiles")
+                ),
+                MapLayer.LocalTiles(
+                    settings,
+                    File("/maps/second.pmtiles")
+                )
             )
         )
         val sources = builder.sources.map { Shadow.extract<ShadowRasterSource>(it) }
@@ -51,25 +60,28 @@ class BaseLayerStyleFactoryTest {
                 "base-layer-1",
                 "base-layer-2"
             ),
-            layers.map { it.id }
-        )
+            layers.map { it.id })
         assertEquals(
             listOf(
                 "base-layer-source-0",
                 "base-layer-source-1",
                 "base-layer-source-2"
             ),
-            sources.map { it.id }
-        )
-        assertEquals(sources.map { it.id }, layers.map { it.sourceId })
+            sources.map { it.id })
+        assertEquals(
+            sources.map { it.id },
+            layers.map { it.sourceId })
         assertEquals(
             listOf(
                 "mbtiles:///maps/first.mbtiles",
                 "pmtiles://file:///maps/second.pmtiles"
             ),
-            sources.drop(1).map { it.uri }
+            sources.drop(1)
+                .map { it.uri })
+        assertEquals(
+            emptyList<RasterSource>(),
+            MapLayerStyleFactory.build(emptyList()).sources
         )
-        assertEquals(emptyList<RasterSource>(), BaseLayerStyleFactory.build(emptyList()).sources)
     }
 
     @Test
@@ -81,16 +93,32 @@ class BaseLayerStyleFactoryTest {
         val local = LayerSettings.Builder.newInstance()
             .label("local")
             .addSource("local.mbtiles")
-            .properties(LayerPropertiesSettings.Builder.newInstance().attribution("Local data").build())
+            .properties(
+                LayerPropertiesSettings.Builder.newInstance()
+                    .attribution("Local data")
+                    .build()
+            )
             .build()
-        val onlineLayer = BaseLayer.Online(online, TileUrlTemplates.fromLayerSettings(online))
-        val localLayer = BaseLayer.Local(local, File("local.mbtiles"))
+        val onlineLayer = MapLayer.OnlineTiles(
+            online,
+            TileUrlTemplates.fromLayerSettings(online)
+        )
+        val localLayer = MapLayer.LocalTiles(
+            local,
+            File("local.mbtiles")
+        )
 
         assertEquals(
-            "${BaseLayerStyleFactory.attribution(onlineLayer)}<br>Local data",
-            BaseLayerStyleFactory.attribution(listOf(onlineLayer, localLayer, localLayer))
+            "${MapLayerStyleFactory.attribution(onlineLayer)}<br>Local data",
+            MapLayerStyleFactory.attribution(
+                listOf(
+                    onlineLayer,
+                    localLayer,
+                    localLayer
+                )
+            )
         )
-        assertNull(BaseLayerStyleFactory.attribution(emptyList()))
+        assertNull(MapLayerStyleFactory.attribution(emptyList()))
     }
 
     @Test
@@ -102,11 +130,21 @@ class BaseLayerStyleFactoryTest {
 
         assertEquals(
             "mbtiles:///maps/local.mbtiles",
-            BaseLayerStyleFactory.localSourceUri(BaseLayer.Local(settings, File("/maps/local.mbtiles")))
+            MapLayerStyleFactory.localSourceUri(
+                MapLayer.LocalTiles(
+                    settings,
+                    File("/maps/local.mbtiles")
+                )
+            )
         )
         assertEquals(
             "pmtiles://file:///maps/local.pmtiles",
-            BaseLayerStyleFactory.localSourceUri(BaseLayer.Local(settings, File("/maps/local.pmtiles")))
+            MapLayerStyleFactory.localSourceUri(
+                MapLayer.LocalTiles(
+                    settings,
+                    File("/maps/local.pmtiles")
+                )
+            )
         )
     }
 
@@ -116,7 +154,11 @@ class BaseLayerStyleFactoryTest {
         var uri: Any? = null
 
         @Implementation
-        fun initialize(id: String, uri: Any, tileSize: Int) {
+        fun initialize(
+            id: String,
+            uri: Any,
+            tileSize: Int
+        ) {
             this.id = id
             this.uri = uri
         }
@@ -131,7 +173,10 @@ class BaseLayerStyleFactoryTest {
         lateinit var sourceId: String
 
         @Implementation
-        fun initialize(id: String, sourceId: String) {
+        fun initialize(
+            id: String,
+            sourceId: String
+        ) {
             this.id = id
             this.sourceId = sourceId
         }

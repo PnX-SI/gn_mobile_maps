@@ -123,10 +123,7 @@ data class LayerSettings(
             if (layerType(source.firstOrNull()) == LayerType.VECTOR && this.properties?.style == null) {
                 this.properties = LayerPropertiesSettings.Builder.newInstance()
                     .from(this.properties)
-                    .style(
-                        LayerStyleSettings.Builder.newInstance()
-                            .build()
-                    )
+                    .style(LayerStyleSettings.Builder().build())
                     .build()
 
                 return@apply

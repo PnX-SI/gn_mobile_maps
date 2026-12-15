@@ -230,7 +230,7 @@ class MapSettingsTest {
                     source = listOf("nantes.wkt"),
                     order = 0,
                     properties = LayerPropertiesSettings(
-                        style = LayerStyleSettings()
+                        style = LayerStyleSettings.Builder().build()
                     )
                 )
             ),
@@ -407,7 +407,7 @@ class MapSettingsTest {
                     listOf("nantes.wkt"),
                     order = 1,
                     LayerPropertiesSettings(
-                        style = LayerStyleSettings()
+                        style = LayerStyleSettings.Builder().build()
                     )
                 ),
                 LayerSettings(
@@ -415,7 +415,7 @@ class MapSettingsTest {
                     listOf("nantes.json"),
                     order = 2,
                     LayerPropertiesSettings(
-                        style = LayerStyleSettings()
+                        style = LayerStyleSettings.Builder().build()
                     )
                 ),
                 LayerSettings(
@@ -423,7 +423,7 @@ class MapSettingsTest {
                     listOf("nantes.geojson"),
                     order = 3,
                     LayerPropertiesSettings(
-                        style = LayerStyleSettings()
+                        style = LayerStyleSettings.Builder().build()
                     )
                 )
             ),

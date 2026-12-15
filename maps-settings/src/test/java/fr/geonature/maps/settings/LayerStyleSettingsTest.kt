@@ -107,10 +107,14 @@ class LayerStyleSettingsTest {
         // then
         assertEquals(
             LayerStyleSettings(
-                true,
-                ColorUtils.setAlphaComponent(
+                stroke = true,
+                color = ColorUtils.setAlphaComponent(
                     Color.RED,
                     (0.5 * 255).toInt()
+                ),
+                fillColor = ColorUtils.setAlphaComponent(
+                    Color.DKGRAY,
+                    (0.2 * 255).toInt()
                 )
             ),
             layerStyleSettings
@@ -129,10 +133,14 @@ class LayerStyleSettingsTest {
         // then
         assertEquals(
             LayerStyleSettings(
-                true,
-                ColorUtils.setAlphaComponent(
+                stroke = true,
+                color = ColorUtils.setAlphaComponent(
                     Color.RED,
                     (0.5 * 255).toInt()
+                ),
+                fillColor = ColorUtils.setAlphaComponent(
+                    Color.DKGRAY,
+                    (0.2 * 255).toInt()
                 )
             ),
             layerStyleSettings
@@ -151,10 +159,14 @@ class LayerStyleSettingsTest {
         // then
         assertEquals(
             LayerStyleSettings(
-                true,
-                ColorUtils.setAlphaComponent(
+                stroke = true,
+                color = ColorUtils.setAlphaComponent(
                     Color.RED,
                     (0.6 * 255).toInt()
+                ),
+                fillColor = ColorUtils.setAlphaComponent(
+                    Color.DKGRAY,
+                    (0.2 * 255).toInt()
                 )
             ),
             layerStyleSettings
@@ -173,10 +185,14 @@ class LayerStyleSettingsTest {
         // then
         assertEquals(
             LayerStyleSettings(
-                true,
-                ColorUtils.setAlphaComponent(
+                stroke = true,
+                color = ColorUtils.setAlphaComponent(
                     Color.RED,
                     (0.5 * 255).toInt()
+                ),
+                fillColor = ColorUtils.setAlphaComponent(
+                    Color.DKGRAY,
+                    (0.2 * 255).toInt()
                 )
             ),
             layerStyleSettings
@@ -197,7 +213,7 @@ class LayerStyleSettingsTest {
             LayerStyleSettings(
                 true,
                 Color.DKGRAY,
-                8,
+                4,
                 true,
                 ColorUtils.setAlphaComponent(
                     Color.BLUE,
@@ -222,7 +238,7 @@ class LayerStyleSettingsTest {
             LayerStyleSettings(
                 true,
                 Color.DKGRAY,
-                8,
+                4,
                 true,
                 ColorUtils.setAlphaComponent(
                     Color.BLUE,
@@ -247,7 +263,7 @@ class LayerStyleSettingsTest {
             LayerStyleSettings(
                 true,
                 Color.DKGRAY,
-                8,
+                4,
                 true,
                 ColorUtils.setAlphaComponent(
                     Color.BLUE,
@@ -272,7 +288,7 @@ class LayerStyleSettingsTest {
             LayerStyleSettings(
                 true,
                 Color.DKGRAY,
-                8,
+                4,
                 true,
                 ColorUtils.setAlphaComponent(
                     Color.BLUE,

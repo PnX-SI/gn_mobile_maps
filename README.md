@@ -15,7 +15,16 @@ The layer selection dialog allows one online base layer and multiple embedded ti
 (`.mbtiles` or `.pmtiles`) to be selected together. The online layer is always drawn below the
 selected embedded layers. Embedded layers are drawn in settings order, with later layers on top;
 all resolved files of each selected layer are included. Disabling online layers leaves the
-embedded layers visible.
+embedded layers visible. Selected local GeoJSON layers (`.geojson` or `.json`) are drawn above all
+tile layers, in settings order. Their display style is controlled by the layer's `style` settings.
+When no style is configured, vector layers use dark gray 4-pixel strokes for lines and polygon
+outlines, a dark gray polygon fill at 20% opacity, and unfilled points with a dark gray 4-pixel outline.
+Explicit `style` settings override these defaults.
+
+⚠ GeoJSON sources are read in full into memory before they are passed to MapLibre... This is intended
+for small datasets, large files can increase memory usage and slow down loading and rendering.
+Consider simplifying or filtering large datasets before using them. Although MapLibre supports
+vector tiles, this module does not currently render local MVT sources or convert GeoJSON to tiles.
 
 ## Shared preferences
 

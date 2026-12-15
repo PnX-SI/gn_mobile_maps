@@ -14,67 +14,136 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Unit tests about [LayerSettingsRecyclerViewAdapter].
+ *
+ * @author S. Grimault
  */
 @RunWith(RobolectricTestRunner::class)
 class LayerSettingsRecyclerViewAdapterTest {
     @Test
     fun `selecting local layers keeps the online selection and switching online keeps local selections`() {
         val settings = MapSettings.Builder()
-            .addLayer("online", "https://a.tile.openstreetmap.org")
-            .addLayer("other online", "https://tile.opentopomap.org")
-            .addLayer("local", "local.mbtiles")
-            .addLayer("other local", "local.pmtiles")
+            .addLayer(
+                "online",
+                "https://a.tile.openstreetmap.org"
+            )
+            .addLayer(
+                "other online",
+                "https://tile.opentopomap.org"
+            )
+            .addLayer(
+                "local",
+                "local.mbtiles"
+            )
+            .addLayer(
+                "other local",
+                "local.pmtiles"
+            )
+            .addLayer(
+                "GeoJSON",
+                "features.geojson"
+            )
             .build()
         val online = settings.layersSettings.filter { it.isOnline() }
         val local = settings.layersSettings.filterNot { it.isOnline() }
         var selection = emptyList<LayerState.SelectedLayer>()
         val adapter = LayerSettingsRecyclerViewAdapter(object :
             LayerSettingsRecyclerViewAdapter.OnLayerRecyclerViewAdapterListener {
-            override fun onSelectedLayers(layers: List<LayerState.SelectedLayer>, useOnlineLayers: Boolean) {
+            override fun onSelectedLayers(
+                layers: List<LayerState.SelectedLayer>,
+                useOnlineLayers: Boolean
+            ) {
                 selection = layers
             }
 
             override fun showEmptyTextView(show: Boolean) = Unit
         })
+
         adapter.setItems(settings.layersSettings.map {
-            LayerState.Layer(it, it.getSourcesAsUri())
-        }.toSet())
-        val parent = FrameLayout(ContextThemeWrapper(
-            ApplicationProvider.getApplicationContext(),
-            androidx.appcompat.R.style.Theme_AppCompat
-        ))
+            LayerState.Layer(
+                it,
+                it.getSourcesAsUri()
+            )
+        }
+            .toSet())
+
+        val parent = FrameLayout(
+            ContextThemeWrapper(
+                ApplicationProvider.getApplicationContext(),
+                androidx.appcompat.R.style.Theme_AppCompat
+            )
+        )
 
         fun click(settings: LayerSettings) {
             val holder = (0 until adapter.itemCount).map { position ->
-                adapter.onCreateViewHolder(parent, adapter.getItemViewType(position)).also {
-                    adapter.onBindViewHolder(it, position)
-                }
-            }.single { it.itemView.tag == settings }
-            assertEquals(true, holder.itemView.performClick())
+                adapter.onCreateViewHolder(
+                    parent,
+                    adapter.getItemViewType(position)
+                )
+                    .also {
+                        adapter.onBindViewHolder(
+                            it,
+                            position
+                        )
+                    }
+            }
+                .single { it.itemView.tag == settings }
+            assertEquals(
+                true,
+                holder.itemView.performClick()
+            )
         }
 
         click(online[0])
         click(local[0])
         click(local[1])
-        assertEquals((listOf(online[0]) + local).toSet(), selection.map { it.settings }.toSet())
+        click(local[2])
+        assertEquals(
+            (listOf(online[0]) + local).toSet(),
+            selection.map { it.settings }
+                .toSet()
+        )
 
         click(online[1])
-        assertEquals((listOf(online[1]) + local).toSet(), selection.map { it.settings }.toSet())
+        assertEquals(
+            (listOf(online[1]) + local).toSet(),
+            selection.map { it.settings }
+                .toSet()
+        )
 
         click(local[0])
-        assertEquals(setOf(online[1], local[1]), selection.map { it.settings }.toSet())
+        assertEquals(
+            setOf(
+                online[1],
+                local[1],
+                local[2]
+            ),
+            selection.map { it.settings }
+                .toSet()
+        )
     }
 
     @Test
     fun `notifications retain inactive selections separately from online availability`() {
-        val settings = MapSettings.Builder().addLayer("online", "https://a.tile.openstreetmap.org").build()
+        val settings = MapSettings.Builder()
+            .addLayer(
+                "online",
+                "https://a.tile.openstreetmap.org"
+            )
+            .build()
         val online = settings.layersSettings.single()
-        val selected = LayerState.SelectedLayer(online, online.getSourcesAsUri(), active = false)
+        val selected = LayerState.SelectedLayer(
+            online,
+            online.getSourcesAsUri(),
+            active = false
+        )
         var result: List<LayerState.SelectedLayer>? = null
         var onlineEnabled = true
         val adapter = LayerSettingsRecyclerViewAdapter(object :
             LayerSettingsRecyclerViewAdapter.OnLayerRecyclerViewAdapterListener {
-            override fun onSelectedLayers(layers: List<LayerState.SelectedLayer>, useOnlineLayers: Boolean) {
+            override fun onSelectedLayers(
+                layers: List<LayerState.SelectedLayer>,
+                useOnlineLayers: Boolean
+            ) {
                 result = layers
                 onlineEnabled = useOnlineLayers
             }
@@ -82,9 +151,15 @@ class LayerSettingsRecyclerViewAdapterTest {
             override fun showEmptyTextView(show: Boolean) = Unit
         })
 
-        adapter.setItems(setOf(selected), notify = true)
+        adapter.setItems(
+            setOf(selected),
+            notify = true
+        )
 
-        assertEquals(listOf(selected), result)
+        assertEquals(
+            listOf(selected),
+            result
+        )
         assertFalse(onlineEnabled)
     }
 }

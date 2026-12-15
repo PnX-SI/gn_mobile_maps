@@ -9,20 +9,22 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.liveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import fr.geonature.maps.maplibre.layer.domain.BaseLayer
 import fr.geonature.maps.maplibre.layer.TileUrlTemplates
 import fr.geonature.maps.maplibre.layer.domain.LayerState
+import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.maplibre.layer.repository.ILayerRepository
 import fr.geonature.maps.settings.LayerType
 import fr.geonature.maps.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.tinylog.kotlin.Logger
+import java.io.IOException
 import javax.inject.Inject
 
 /**
  * [LayerState] view model: resolves all layers declared in [MapSettings], keeps track of the
- * selected ones and exposes the [BaseLayer] list to show on the map, from bottom to top.
+ * selected ones and exposes the ordered map layers to show on the map.
  *
  * @author S. Grimault
  */
@@ -38,14 +40,23 @@ class LayerViewModel @Inject constructor(
     private val _selectedLayers = MutableLiveData<Set<LayerState.SelectedLayer>>()
     val selectedLayers: LiveData<Set<LayerState.SelectedLayer>> = _selectedLayers
 
-    private val _baseLayers = MutableLiveData<List<BaseLayer>>()
-    val baseLayers: LiveData<List<BaseLayer>> = _baseLayers
+    private val _mapLayers = MutableLiveData<List<MapLayer>>()
+    val mapLayers: LiveData<List<MapLayer>> = _mapLayers
 
     private val layers = mutableSetOf<LayerState>()
     private var initialized = false
     private var initializationJob: Job? = null
     private var globalOnlineLayers: Boolean? = null
 
+    /**
+     * Monotonically increasing revision used to discard stale layer publications.
+     */
+    @Volatile
+    private var mapLayersRevision = 0L
+
+    /**
+     * Whether layer initialization has started.
+     */
     val isInitialized: Boolean
         get() = initialized
 
@@ -241,49 +252,106 @@ class LayerViewModel @Inject constructor(
         emit(selectedLayer)
     }
 
+    /**
+     * Gets every currently known layer, including loading and error states.
+     */
     fun getAllLayers(): List<LayerState> {
         return layers.toList()
     }
 
+    /**
+     * Gets the currently selected layer states.
+     */
     fun getSelectedLayers(): List<LayerState.SelectedLayer> {
         return layers.filterIsInstance<LayerState.SelectedLayer>()
     }
 
+    /**
+     * Persists the selected layers and publishes the resolved map layers in display order.
+     */
     private suspend fun publish() {
+        val revision = ++mapLayersRevision
         val selected = getSelectedLayers()
 
         layerRepository.setSelectedLayers(selected)
 
         _allLayers.postValue(layers.toSet())
         _selectedLayers.postValue(selected.toSet())
-        _baseLayers.postValue(toBaseLayers(selected))
+        viewModelScope.launch(Dispatchers.IO) {
+            val mapLayers = toMapLayers(selected)
+            if (revision == mapLayersRevision) {
+                _mapLayers.postValue(mapLayers)
+            }
+        }
     }
 
     companion object {
 
         /**
-         * Gets active tiles layers from bottom to top: one online layer, then all readable local
-         * tiles sources. Local layers follow the settings order regardless of selection order.
+         * Gets all active map layers in their display order. Layers of the same kind follow their
+         * settings order, and local files from one setting retain their source order.
          */
-        internal fun toBaseLayers(selectedLayers: List<LayerState.SelectedLayer>): List<BaseLayer> {
+        internal fun toMapLayers(selectedLayers: List<LayerState.SelectedLayer>): List<MapLayer> {
+            val tileLayers = toTileLayers(selectedLayers)
+            val geoJsonLayers = toGeoJsonLayers(selectedLayers)
+
+            return (tileLayers + geoJsonLayers)
+                .sorted()
+        }
+
+        private fun toTileLayers(selectedLayers: List<LayerState.SelectedLayer>): List<MapLayer> {
             val tilesLayers = selectedLayers.filter { it.active && it.settings.getType() == LayerType.TILES }
                 .sorted()
             val onlineLayer = tilesLayers.filter { it.settings.isOnline() }
                 .firstNotNullOfOrNull { layer ->
                     TileUrlTemplates.fromLayerSettings(layer.settings)
                         .takeIf { it.isNotEmpty() }
-                        ?.let { BaseLayer.Online(layer.settings, it) }
+                        ?.let { MapLayer.OnlineTiles(layer.settings, it) }
                 }
             val localLayers = tilesLayers.filter { !it.settings.isOnline() }
                 .flatMap { layer ->
                     layer.source.mapNotNull { uri ->
                         uri.takeIf { it.scheme == "file" }?.toFile()
                             ?.takeIf { it.isFile && it.canRead() }
-                            ?.let { BaseLayer.Local(layer.settings, it) }
+                            ?.let { MapLayer.LocalTiles(layer.settings, it) }
                     }
                 }
 
             return listOfNotNull(onlineLayer) + localLayers
+        }
+
+        /**
+         * Reads active GeoJSON layers in settings order. These are appended to the style after all
+         * tile layers, so vectors always render above the map.
+         */
+        private fun toGeoJsonLayers(selectedLayers: List<LayerState.SelectedLayer>): List<MapLayer> {
+            return selectedLayers
+                .filter { it.active && it.settings.getType() == LayerType.VECTOR }
+                .sorted()
+                .flatMap { layer ->
+                    layer.source.mapNotNull { uri ->
+                        if (uri.scheme != "file") {
+                            Logger.warn { "GeoJSON source for '${layer.settings.label}' is unavailable: $uri" }
+                            return@mapNotNull null
+                        }
+
+                        try {
+                            val file = uri.toFile()
+                            if (!file.isFile || !file.canRead()) {
+                                Logger.warn { "GeoJSON source for '${layer.settings.label}' is unavailable: $file" }
+                                null
+                            } else {
+                                MapLayer.GeoJson(layer.settings, file.readText())
+                            }
+                        } catch (error: IOException) {
+                            Logger.error(error) { "failed to read GeoJSON source '$uri'" }
+                            null
+                        } catch (error: SecurityException) {
+                            Logger.error(error) { "permission denied reading GeoJSON source '$uri'" }
+                            null
+                        }
+                    }
+                }
         }
     }
 }
