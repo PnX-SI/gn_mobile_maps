@@ -10,6 +10,7 @@ import androidx.lifecycle.liveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.geonature.maps.maplibre.layer.TileUrlTemplates
+import fr.geonature.maps.maplibre.layer.data.LocalLayerBoundsReader
 import fr.geonature.maps.maplibre.layer.domain.LayerState
 import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.maplibre.layer.repository.ILayerRepository
@@ -18,6 +19,8 @@ import fr.geonature.maps.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.maplibre.android.geometry.LatLngBounds
 import org.tinylog.kotlin.Logger
 import java.io.IOException
 import javax.inject.Inject
@@ -47,6 +50,24 @@ class LayerViewModel @Inject constructor(
     private var initialized = false
     private var initializationJob: Job? = null
     private var globalOnlineLayers: Boolean? = null
+    private var focusSequence = 0L
+    private var focusTarget: LayerState.SelectedLayer? = null
+    private var preparedFocus: LayerFocus? = null
+
+    internal data class LayerFocus(val id: Long, val bounds: LatLngBounds)
+
+    /**
+     * The focus belongs to this exact publication, not to an independently observed event.
+     */
+    internal fun focusFor(mapLayers: List<MapLayer>): LayerFocus? =
+        preparedFocus.takeIf { _mapLayers.value === mapLayers && focusTarget != null }
+
+    internal fun consumeFocus(focus: LayerFocus) {
+        if (preparedFocus != focus) return
+
+        focusTarget = null
+        preparedFocus = null
+    }
 
     /**
      * Monotonically increasing revision used to discard stale layer publications.
@@ -247,6 +268,9 @@ class LayerViewModel @Inject constructor(
             add(selectedLayer)
         }
 
+        focusSequence++
+        focusTarget = selectedLayer
+        preparedFocus = null
         publish()
 
         emit(selectedLayer)
@@ -272,6 +296,9 @@ class LayerViewModel @Inject constructor(
     private suspend fun publish() {
         val revision = ++mapLayersRevision
         val selected = getSelectedLayers()
+        val target = focusTarget
+        val focusId = focusSequence
+        val cachedFocus = preparedFocus
 
         layerRepository.setSelectedLayers(selected)
 
@@ -279,8 +306,30 @@ class LayerViewModel @Inject constructor(
         _selectedLayers.postValue(selected.toSet())
         viewModelScope.launch(Dispatchers.IO) {
             val mapLayers = toMapLayers(selected)
-            if (revision == mapLayersRevision) {
-                _mapLayers.postValue(mapLayers)
+            val targetLayer = target?.let { selectedTarget ->
+                mapLayers.firstOrNull { layer ->
+                    layer.settings.source.any { it in selectedTarget.settings.source }
+                }
+            }
+
+            val focus = targetLayer?.let { layer ->
+                cachedFocus ?: LocalLayerBoundsReader.read(layer)?.let { LayerFocus(focusId, it) }
+            }
+
+            withContext(Dispatchers.Main.immediate) {
+                if (revision != mapLayersRevision) return@withContext
+
+                if (focusId == focusSequence && focusTarget === target) {
+                    preparedFocus = focus
+                    if (target != null && focus == null) {
+                        if (targetLayer == null) {
+                            Logger.warn { "added layer '${target.settings.label}' is not displayed; keeping camera unchanged" }
+                        }
+                        focusTarget = null
+                    }
+                }
+
+                _mapLayers.value = mapLayers
             }
         }
     }

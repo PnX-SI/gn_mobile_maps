@@ -3,6 +3,7 @@ package fr.geonature.maps.maplibre.layer.presentation
 import android.net.Uri
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.Observer
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import fr.geonature.maps.maplibre.layer.domain.MapLayer
 import fr.geonature.maps.maplibre.layer.domain.LayerState
@@ -16,15 +17,19 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -65,7 +70,7 @@ class LayerViewModelTest {
     private val local = settings.layersSettings.first { !it.isOnline() }
     private lateinit var viewModel: LayerViewModel
 
-    private fun awaitMapLayers(predicate: (List<MapLayer>) -> Boolean): List<MapLayer> {
+    private suspend fun awaitMapLayers(predicate: (List<MapLayer>) -> Boolean): List<MapLayer> {
         viewModel.mapLayers.value?.takeIf(predicate)
             ?.also { return it }
 
@@ -82,10 +87,7 @@ class LayerViewModelTest {
         try {
             assertTrue(
                 "map layers were not published in time",
-                latch.await(
-                    5,
-                    TimeUnit.SECONDS
-                )
+                withContext(Dispatchers.IO) { latch.await(5, TimeUnit.SECONDS) }
             )
             return requireNotNull(result)
         } finally {
@@ -117,6 +119,150 @@ class LayerViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `successful picker addition focuses the published layer once and not again after reload`() =
+        runTest(dispatcher) {
+            val file = temporaryFolder.newFile("added.geojson").apply {
+                writeText("""{"type":"LineString","coordinates":[[2,43],[5,49]]}""")
+            }
+            val added = LayerSettings(label = "local", source = listOf(file.absolutePath))
+            val uri = Uri.fromFile(file)
+            coEvery { repository.addLayerFromURI(uri) } returns LayerState.Layer(added, listOf(uri))
+            val observer = Observer<LayerState> {}
+            val result = viewModel.addLayer(uri)
+            result.observeForever(observer)
+            try {
+                runCurrent()
+                val published = awaitMapLayers { it.singleOrNull()?.settings == added }
+                val focus = requireNotNull(viewModel.focusFor(published))
+                assertEquals(org.maplibre.android.geometry.LatLngBounds.from(49.0, 5.0, 43.0, 2.0), focus.bounds)
+                assertNull(viewModel.focusFor(published.toList()))
+
+                viewModel.consumeFocus(focus)
+                assertNull(viewModel.focusFor(published))
+                viewModel.load(viewModel.getSelectedLayers())
+                val next = awaitMapLayers { it !== published && it.singleOrNull()?.settings == added }
+                assertNull(viewModel.focusFor(next))
+            } finally {
+                result.removeObserver(observer)
+            }
+        }
+
+    @Test
+    fun `missing bounds and ordinary loads never request focus`() = runTest(dispatcher) {
+        val file = temporaryFolder.newFile("empty.geojson").apply {
+            writeText("""{"type":"FeatureCollection","features":[]}""")
+        }
+        val added = LayerSettings(label = "empty", source = listOf(file.absolutePath))
+        val uri = Uri.fromFile(file)
+        coEvery { repository.addLayerFromURI(uri) } returns LayerState.Layer(added, listOf(uri))
+        val observer = Observer<LayerState> {}
+        val result = viewModel.addLayer(uri)
+        result.observeForever(observer)
+        try {
+            runCurrent()
+            val published = awaitMapLayers { it.singleOrNull()?.settings == added }
+            assertNull(viewModel.focusFor(published))
+            viewModel.load(viewModel.getSelectedLayers())
+            assertNull(viewModel.focusFor(awaitMapLayers { it !== published }))
+        } finally {
+            result.removeObserver(observer)
+        }
+    }
+
+    @Test
+    fun `failed picker addition does not request focus or change selection`() = runTest(dispatcher) {
+        val uri = Uri.parse("file:///missing.geojson")
+        coEvery { repository.addLayerFromURI(uri) } returns LayerState.Error(LayerException.NotFoundException(local))
+        val observer = Observer<LayerState> {}
+        val result = viewModel.addLayer(uri)
+        result.observeForever(observer)
+        try {
+            runCurrent()
+            assertTrue(result.value is LayerState.Error)
+            assertTrue(viewModel.getSelectedLayers().isEmpty())
+            assertNull(viewModel.mapLayers.value)
+            assertNull(viewModel.focusFor(emptyList()))
+        } finally {
+            result.removeObserver(observer)
+        }
+    }
+
+    @Test
+    fun `new addition supersedes an unconsumed focus even with the same label`() = runTest(dispatcher) {
+        val observations = mutableListOf<Pair<androidx.lifecycle.LiveData<LayerState>, Observer<LayerState>>>()
+        suspend fun add(name: String, longitude: Int): List<MapLayer> {
+            val file = temporaryFolder.newFile(name).apply {
+                writeText("""{"type":"Point","coordinates":[$longitude,45]}""")
+            }
+            val added = LayerSettings(label = "same label", source = listOf(file.absolutePath))
+            val uri = Uri.fromFile(file)
+            coEvery { repository.addLayerFromURI(uri) } returns LayerState.Layer(added, listOf(uri))
+            val result = viewModel.addLayer(uri)
+            val observer = Observer<LayerState> {}
+            observations.add(result to observer)
+            result.observeForever(observer)
+            runCurrent()
+            return awaitMapLayers { layers -> layers.any { it.settings == added } }
+        }
+        try {
+            val first = add("first.geojson", 2)
+            val firstFocus = requireNotNull(viewModel.focusFor(first))
+            val second = add("second.geojson", 5)
+            val secondFocus = requireNotNull(viewModel.focusFor(second))
+            assertEquals(5.0, secondFocus.bounds.longitudeEast, 0.0)
+            assertNull(viewModel.focusFor(first))
+            viewModel.consumeFocus(firstFocus)
+            assertEquals(secondFocus, viewModel.focusFor(second))
+        } finally {
+            observations.forEach { (result, observer) -> result.removeObserver(observer) }
+        }
+    }
+
+    @Test
+    fun `delayed earlier publication cannot replace the latest addition or its focus`() =
+        runTest(dispatcher) {
+            val files = listOf("early.geojson", "latest.geojson").mapIndexed { index, name ->
+                temporaryFolder.newFile(name).apply {
+                    writeText("""{"type":"Point","coordinates":[${index + 2},45]}""")
+                }
+            }
+            val added = files.map { file ->
+                LayerState.Layer(
+                    LayerSettings(label = file.name, source = listOf(file.absolutePath)),
+                    listOf(Uri.fromFile(file))
+                )
+            }
+            added.forEach { layer ->
+                coEvery { repository.addLayerFromURI(layer.source.single()) } returns layer
+            }
+            val persistenceGate = CompletableDeferred<Unit>()
+            coEvery { repository.setSelectedLayers(any()) } coAnswers {
+                if (firstArg<List<LayerState.SelectedLayer>>().size == 1) persistenceGate.await()
+            }
+            val observer = Observer<LayerState> {}
+            val firstResult = viewModel.addLayer(added.first().source.single())
+            val secondResult = viewModel.addLayer(added.last().source.single())
+            firstResult.observeForever(observer)
+            runCurrent()
+            secondResult.observeForever(observer)
+            try {
+                runCurrent()
+                val latest = awaitMapLayers { it.size == 2 }
+                val latestFocus = requireNotNull(viewModel.focusFor(latest))
+                assertEquals(3.0, latestFocus.bounds.longitudeEast, 0.0)
+                persistenceGate.complete(Unit)
+                runCurrent()
+                viewModel.viewModelScope.coroutineContext[Job]?.children?.toList()?.joinAll()
+                assertTrue(viewModel.mapLayers.value === latest)
+                assertEquals(latestFocus, viewModel.focusFor(latest))
+            } finally {
+                persistenceGate.complete(Unit)
+                firstResult.removeObserver(observer)
+                secondResult.removeObserver(observer)
+            }
+        }
 
     @Test
     fun `retry waits for initialization and restores a local layer without dropping online selection`() =

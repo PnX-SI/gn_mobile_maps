@@ -21,6 +21,12 @@ When no style is configured, vector layers use dark gray 4-pixel strokes for lin
 outlines, a dark gray polygon fill at 20% opacity, and unfilled points with a dark gray 4-pixel outline.
 Explicit `style` settings override these defaults.
 
+Adding a local layer through the document picker automatically fits the camera to its extent
+with a 32 dp margin, after the layer's style has loaded. GeoJSON extents are computed from geometry
+coordinates; MBTiles use `metadata.bounds`, and PMTiles use the v3 header bounds. Existing camera
+limits still apply. Regular layer selection and restoration do not trigger this adjustment.
+If the extent is missing or invalid, the camera remains unchanged and a warning is logged.
+
 ⚠ GeoJSON sources are read in full into memory before they are passed to MapLibre... This is intended
 for small datasets, large files can increase memory usage and slow down loading and rendering.
 Consider simplifying or filtering large datasets before using them. Although MapLibre supports

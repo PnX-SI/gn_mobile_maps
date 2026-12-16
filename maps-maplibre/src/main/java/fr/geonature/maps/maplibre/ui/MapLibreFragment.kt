@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.BundleCompat
+import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -35,10 +36,12 @@ import fr.geonature.maps.util.MapSettingsPreferencesUtils
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.tinylog.kotlin.Logger
+import kotlin.math.roundToInt
 
 /**
  * Displays a base map with [MapLibre](https://maplibre.org), configured from [MapSettings].
@@ -68,6 +71,7 @@ class MapLibreFragment : Fragment(),
     private var layersFab: FloatingActionButton? = null
     private var mapViewInitialized = false
     private var mapViewSavedState: Bundle? = null
+    private var styleRevision = 0L
 
     private val layerViewModel: LayerViewModel by viewModels()
 
@@ -263,6 +267,7 @@ class MapLibreFragment : Fragment(),
     }
 
     override fun onDestroyView() {
+        styleRevision++
         myLocationButton?.onDestroy()
         myLocationButton = null
         rotateCompassButton?.onDestroy()
@@ -351,8 +356,38 @@ class MapLibreFragment : Fragment(),
             }.ifEmpty { "no map layer found" }
         }
 
+        val revision = ++styleRevision
+        val currentView = mapView ?: return
         map.setStyle(MapLayerStyleFactory.build(mapLayers)) { style ->
+            if (mapLibreMap !== map || mapView !== currentView || revision != styleRevision) return@setStyle
+
             myLocationButton?.onStyleLoaded(style)
+            val focus = layerViewModel.focusFor(mapLayers) ?: return@setStyle
+
+            currentView.doOnLayout {
+                if (mapLibreMap !== map || mapView !== currentView || revision != styleRevision ||
+                    layerViewModel.focusFor(mapLayers) != focus) return@doOnLayout
+
+                if (currentView.width <= 0 || currentView.height <= 0) {
+                    Logger.warn { "map has no usable viewport for local layer extent, keeping camera unchanged" }
+                    layerViewModel.consumeFocus(focus)
+                    return@doOnLayout
+                }
+
+                val bounds = focus.bounds
+                val update = if (bounds.latitudeSpan == 0.0 && bounds.longitudeSpan == 0.0) {
+                    CameraUpdateFactory.newLatLng(bounds.center)
+                } else {
+                    CameraUpdateFactory.newLatLngBounds(
+                        bounds,
+                        (LOCAL_LAYER_PADDING_DP * currentView.resources.displayMetrics.density)
+                            .roundToInt().coerceAtMost(minOf(currentView.width, currentView.height) / 4)
+                    )
+                }
+
+                map.moveCamera(update)
+                layerViewModel.consumeFocus(focus)
+            }
         }
 
         attributionButton?.attribution = MapLayerStyleFactory.attribution(mapLayers)
@@ -444,6 +479,7 @@ class MapLibreFragment : Fragment(),
         private const val STORAGE_REQUEST_INITIALIZATION = "initialization"
         private const val STORAGE_REQUEST_PICKER = "picker"
         private const val LAYER_SETTINGS_DIALOG_FRAGMENT = "layer_settings_dialog_fragment"
+        private const val LOCAL_LAYER_PADDING_DP = 32
 
         @JvmStatic
         fun newInstance(mapSettings: MapSettings) = MapLibreFragment().apply {
