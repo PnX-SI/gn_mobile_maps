@@ -2,12 +2,15 @@ package fr.geonature.maps.maplibre.ui.dialog
 
 import android.view.ContextThemeWrapper
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import fr.geonature.maps.maplibre.layer.domain.LayerState
+import fr.geonature.maps.maplibre.layer.error.LayerException
 import fr.geonature.maps.settings.LayerSettings
 import fr.geonature.maps.settings.MapSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class LayerSettingsRecyclerViewAdapterTest {
+
     @Test
     fun `selecting local layers keeps the online selection and switching online keeps local selections`() {
         val settings = MapSettings.Builder()
@@ -161,5 +165,36 @@ class LayerSettingsRecyclerViewAdapterTest {
             result
         )
         assertFalse(onlineEnabled)
+    }
+
+    @Test
+    fun `unsupported layers are displayed as disabled errors and never selected`() {
+        val settings = LayerSettings("unsupported", listOf("old.pmtiles"))
+        var selection = emptyList<LayerState.SelectedLayer>()
+        val adapter = LayerSettingsRecyclerViewAdapter(object :
+            LayerSettingsRecyclerViewAdapter.OnLayerRecyclerViewAdapterListener {
+            override fun onSelectedLayers(layers: List<LayerState.SelectedLayer>, useOnlineLayers: Boolean) {
+                selection = layers
+            }
+
+            override fun showEmptyTextView(show: Boolean) = Unit
+        })
+        adapter.setItems(setOf(LayerState.Error(LayerException.NotSupportedException(settings))), notify = true)
+
+        val parent = FrameLayout(ContextThemeWrapper(
+            ApplicationProvider.getApplicationContext(),
+            androidx.appcompat.R.style.Theme_AppCompat
+        ))
+        val position = (0 until adapter.itemCount).single {
+            adapter.getItemViewType(it) == LayerSettingsRecyclerViewAdapter.ViewType.LAYER_ERROR.ordinal
+        }
+        val holder = adapter.onCreateViewHolder(parent, adapter.getItemViewType(position))
+        adapter.onBindViewHolder(holder, position)
+
+        assertTrue(holder is LayerSettingsRecyclerViewAdapter.LayerErrorViewHolder)
+        assertEquals(settings.label, holder.itemView.findViewById<TextView>(android.R.id.title).text.toString())
+        assertFalse(holder.itemView.isEnabled)
+        assertFalse(holder.itemView.performClick())
+        assertTrue(selection.isEmpty())
     }
 }

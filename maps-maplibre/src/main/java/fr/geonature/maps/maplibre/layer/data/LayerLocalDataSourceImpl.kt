@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tinylog.kotlin.Logger
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -39,13 +40,14 @@ class LayerLocalDataSourceImpl(
 
         return when (layerSettings.getType()) {
             LayerType.TILES, LayerType.VECTOR -> withContext(dispatcher) {
-                LocalLayerResolver(
+                val files = LocalLayerResolver(
                     context,
                     basePath
                 ).resolve(layerSettings)
-            }.takeIf { it.isNotEmpty() }
-                ?.map { it.toUri() }
-                ?: throw LayerException.NotFoundException(layerSettings)
+                if (files.isEmpty()) throw LayerException.NotFoundException(layerSettings)
+                validatePmTiles(files, layerSettings)
+                files.map { it.toUri() }
+            }
 
             else -> throw LayerException.NotSupportedException(layerSettings)
         }
@@ -75,12 +77,34 @@ class LayerLocalDataSourceImpl(
             return LayerState.Error(LayerException.NotSupportedException(defaultLayerSettings))
         }
 
+        withContext(dispatcher) {
+            runCatching { validatePmTiles(files, layerSettings) }
+        }.onFailure { error ->
+            if (error is LayerException) return LayerState.Error(error)
+            return LayerState.Error(LayerException.NotSupportedException(layerSettings))
+        }
+
         Logger.info { "resolve local layer '${layerSettings.label}' from URI '$uri' as file '$file'" }
 
         return LayerState.Layer(
             settings = layerSettings,
             source = listOf(file.toUri())
         )
+    }
+
+    private fun validatePmTiles(files: List<File>, layerSettings: LayerSettings) {
+        files.filter { it.extension.equals("pmtiles", ignoreCase = true) }.forEach { file ->
+            runCatching { PmTilesHeader.read(file) }.onFailure { error ->
+                when (error) {
+                    is IllegalArgumentException -> {
+                        Logger.warn(error) { "unsupported PMTiles file '$file'" }
+                        throw LayerException.NotSupportedException(layerSettings)
+                    }
+                    is IOException -> throw LayerException.IOException(layerSettings, error)
+                    else -> throw LayerException.NotSupportedException(layerSettings)
+                }
+            }
+        }
     }
 
     private fun resolveContentFiles(uri: Uri): List<File> {

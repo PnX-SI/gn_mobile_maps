@@ -73,32 +73,7 @@ internal object LocalLayerBoundsReader {
 
     private fun pmTilesBounds(file: File): LatLngBounds {
         // PMTiles v3: 127-byte header, signed little-endian E7 positions at offset 102
-        val header = ByteArray(127)
-        file.inputStream()
-            .use { input ->
-                var offset = 0
-                while (offset < header.size) {
-                    val count = input.read(
-                        header,
-                        offset,
-                        header.size - offset
-                    )
-                    require(count > 0) { "truncated PMTiles header" }
-                    offset += count
-                }
-            }
-
-        require(
-            String(
-                header,
-                0,
-                7,
-                Charsets.US_ASCII
-            ) == "PMTiles"
-        ) { "invalid PMTiles signature" }
-        require(header[7].toInt() == 3) { "unsupported PMTiles version" }
-
-        val buffer = ByteBuffer.wrap(header)
+        val buffer = ByteBuffer.wrap(PmTilesHeader.read(file))
             .order(ByteOrder.LITTLE_ENDIAN)
 
         return bounds(

@@ -17,6 +17,8 @@ selected embedded layers. Embedded layers are drawn in settings order, with late
 all resolved files of each selected layer are included. Disabling online layers leaves the
 embedded layers visible. Selected local GeoJSON layers (`.geojson` or `.json`) are drawn above all
 tile layers, in settings order. Their display style is controlled by the layer's `style` settings.
+Only PMTiles v3 files are supported; configured layers containing files with unsupported versions
+or invalid headers are shown as unavailable, and adding such a file through the document picker is rejected.
 When no style is configured, vector layers use dark gray 4-pixel strokes for lines and polygon
 outlines, a dark gray polygon fill at 20% opacity, and unfilled points with a dark gray 4-pixel outline.
 Explicit `style` settings override these defaults.
