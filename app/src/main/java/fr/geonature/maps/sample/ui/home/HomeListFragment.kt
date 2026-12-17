@@ -37,7 +37,7 @@ class HomeListFragment : Fragment() {
 
         // Set the adapter
         if (view is RecyclerView) {
-            adapter = MenuItemRecyclerViewAdapter(object :
+            adapter = MenuItemRecyclerViewAdapter(requireContext(), object :
                 MenuItemRecyclerViewAdapter.OnMenuItemRecyclerViewAdapterListener {
                 override fun onClick(menuItem: MenuItem) {
                     listener?.onSelectedMenuItem(menuItem)

@@ -9,7 +9,7 @@
     android:ellipsize="end"
     android:gravity="center_vertical"
     android:minHeight="?attr/listPreferredItemHeight"
-    android:paddingStart="?attr/listPreferredItemPaddingStart"
+    android:paddingStart="32dp"
     android:paddingEnd="?attr/listPreferredItemPaddingEnd"
     android:singleLine="true"
     android:textAppearance="?attr/textAppearanceListItem"

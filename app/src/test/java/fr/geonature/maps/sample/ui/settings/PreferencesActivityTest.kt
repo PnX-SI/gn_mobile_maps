@@ -21,6 +21,8 @@ import java.io.File
 
 /**
  * Unit tests about [PreferencesActivity].
+ *
+ * @author S. Grimault
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
